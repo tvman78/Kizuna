@@ -279,21 +279,21 @@ const LANGS = {
   az: { name: 'Azərbaycanca', flag: '🇦🇿', sp: 'az-AZ' }
 };
 const I18N_KEYS = ['welcome', 'next', 'skip', 'back', 'finish', 'search', 'play', 'download', 'add', 'save',
-  'nav.library', 'nav.catalog', 'nav.friends', 'nav.messages', 'nav.ai', 'nav.music', 'nav.saved', 'nav.history', 'nav.settings', 'nav.help', 'makers'];
+  'nav.library', 'nav.catalog', 'nav.friends', 'nav.messages', 'nav.ai', 'nav.music', 'nav.saved', 'nav.history', 'nav.settings', 'nav.help', 'makers', 'nav.pad'];
 const I18N_RAW = {
-  tr: ['Hoş Geldiniz', 'Sonraki', 'Geç', 'Geri', 'Bitir', 'Oyun veya ayar ara...', 'Oyna', 'İndir', 'Ekle', 'Kaydet', 'Kütüphane', 'Oyunlar', 'Arkadaşlar', 'Mesajlar', 'Yapay Zeka', 'Müzik', 'Kaydedilenler', 'Geçmiş', 'Ayarlar', 'Yardım', 'Yapımcılar'],
-  en: ['Welcome', 'Next', 'Skip', 'Back', 'Finish', 'Search games or settings...', 'Play', 'Download', 'Add', 'Save', 'Library', 'Games', 'Friends', 'Messages', 'AI', 'Music', 'Saved', 'History', 'Settings', 'Help', 'Created by'],
-  de: ['Willkommen', 'Weiter', 'Überspringen', 'Zurück', 'Fertig', 'Spiele oder Einstellungen suchen...', 'Spielen', 'Herunterladen', 'Hinzufügen', 'Speichern', 'Bibliothek', 'Spiele', 'Freunde', 'Nachrichten', 'KI', 'Musik', 'Gespeichert', 'Verlauf', 'Einstellungen', 'Hilfe', 'Entwickelt von'],
-  fr: ['Bienvenue', 'Suivant', 'Passer', 'Retour', 'Terminer', 'Rechercher des jeux ou des réglages...', 'Jouer', 'Télécharger', 'Ajouter', 'Enregistrer', 'Bibliothèque', 'Jeux', 'Amis', 'Messages', 'IA', 'Musique', 'Enregistrés', 'Historique', 'Paramètres', 'Aide', 'Créé par'],
-  es: ['Bienvenido', 'Siguiente', 'Omitir', 'Atrás', 'Finalizar', 'Buscar juegos o ajustes...', 'Jugar', 'Descargar', 'Añadir', 'Guardar', 'Biblioteca', 'Juegos', 'Amigos', 'Mensajes', 'IA', 'Música', 'Guardados', 'Historial', 'Ajustes', 'Ayuda', 'Creado por'],
-  it: ['Benvenuto', 'Avanti', 'Salta', 'Indietro', 'Fine', 'Cerca giochi o impostazioni...', 'Gioca', 'Scarica', 'Aggiungi', 'Salva', 'Libreria', 'Giochi', 'Amici', 'Messaggi', 'IA', 'Musica', 'Salvati', 'Cronologia', 'Impostazioni', 'Aiuto', 'Creato da'],
-  pt: ['Bem-vindo', 'Próximo', 'Pular', 'Voltar', 'Concluir', 'Pesquisar jogos ou configurações...', 'Jogar', 'Baixar', 'Adicionar', 'Salvar', 'Biblioteca', 'Jogos', 'Amigos', 'Mensagens', 'IA', 'Música', 'Salvos', 'Histórico', 'Configurações', 'Ajuda', 'Criado por'],
-  ru: ['Добро пожаловать', 'Далее', 'Пропустить', 'Назад', 'Готово', 'Поиск игр или настроек...', 'Играть', 'Скачать', 'Добавить', 'Сохранить', 'Библиотека', 'Игры', 'Друзья', 'Сообщения', 'ИИ', 'Музыка', 'Сохранённое', 'История', 'Настройки', 'Помощь', 'Создатели'],
-  ar: ['أهلاً وسهلاً', 'التالي', 'تخطي', 'رجوع', 'إنهاء', 'ابحث عن الألعاب أو الإعدادات...', 'العب', 'تنزيل', 'إضافة', 'حفظ', 'المكتبة', 'الألعاب', 'الأصدقاء', 'الرسائل', 'الذكاء الاصطناعي', 'الموسيقى', 'المحفوظات', 'السجل', 'الإعدادات', 'المساعدة', 'من صنع'],
-  ja: ['ようこそ', '次へ', 'スキップ', '戻る', '完了', 'ゲームや設定を検索...', 'プレイ', 'ダウンロード', '追加', '保存', 'ライブラリ', 'ゲーム', 'フレンド', 'メッセージ', 'AI', '音楽', '保存済み', '履歴', '設定', 'ヘルプ', '制作'],
-  zh: ['欢迎', '下一步', '跳过', '返回', '完成', '搜索游戏或设置...', '开始游戏', '下载', '添加', '收藏', '游戏库', '游戏', '好友', '消息', '人工智能', '音乐', '已收藏', '历史记录', '设置', '帮助', '制作者'],
-  ko: ['환영합니다', '다음', '건너뛰기', '뒤로', '완료', '게임 또는 설정 검색...', '플레이', '다운로드', '추가', '저장', '라이브러리', '게임', '친구', '메시지', 'AI', '음악', '저장됨', '기록', '설정', '도움말', '제작'],
-  az: ['Xoş gəlmisiniz', 'Növbəti', 'Keç', 'Geri', 'Bitir', 'Oyun və ya ayar axtar...', 'Oyna', 'Yüklə', 'Əlavə et', 'Saxla', 'Kitabxana', 'Oyunlar', 'Dostlar', 'Mesajlar', 'Süni İntellekt', 'Musiqi', 'Saxlanılanlar', 'Tarixçə', 'Ayarlar', 'Kömək', 'Yaradıcılar']
+  tr: ['Hoş Geldiniz', 'Sonraki', 'Geç', 'Geri', 'Bitir', 'Oyun veya ayar ara...', 'Oyna', 'İndir', 'Ekle', 'Kaydet', 'Kütüphane', 'Oyunlar', 'Arkadaşlar', 'Mesajlar', 'Yapay Zeka', 'Müzik', 'Kaydedilenler', 'Geçmiş', 'Ayarlar', 'Yardım', 'Yapımcılar', 'Kontrolcü'],
+  en: ['Welcome', 'Next', 'Skip', 'Back', 'Finish', 'Search games or settings...', 'Play', 'Download', 'Add', 'Save', 'Library', 'Games', 'Friends', 'Messages', 'AI', 'Music', 'Saved', 'History', 'Settings', 'Help', 'Created by', 'Controller'],
+  de: ['Willkommen', 'Weiter', 'Überspringen', 'Zurück', 'Fertig', 'Spiele oder Einstellungen suchen...', 'Spielen', 'Herunterladen', 'Hinzufügen', 'Speichern', 'Bibliothek', 'Spiele', 'Freunde', 'Nachrichten', 'KI', 'Musik', 'Gespeichert', 'Verlauf', 'Einstellungen', 'Hilfe', 'Entwickelt von', 'Controller'],
+  fr: ['Bienvenue', 'Suivant', 'Passer', 'Retour', 'Terminer', 'Rechercher des jeux ou des réglages...', 'Jouer', 'Télécharger', 'Ajouter', 'Enregistrer', 'Bibliothèque', 'Jeux', 'Amis', 'Messages', 'IA', 'Musique', 'Enregistrés', 'Historique', 'Paramètres', 'Aide', 'Créé par', 'Manette'],
+  es: ['Bienvenido', 'Siguiente', 'Omitir', 'Atrás', 'Finalizar', 'Buscar juegos o ajustes...', 'Jugar', 'Descargar', 'Añadir', 'Guardar', 'Biblioteca', 'Juegos', 'Amigos', 'Mensajes', 'IA', 'Música', 'Guardados', 'Historial', 'Ajustes', 'Ayuda', 'Creado por', 'Mando'],
+  it: ['Benvenuto', 'Avanti', 'Salta', 'Indietro', 'Fine', 'Cerca giochi o impostazioni...', 'Gioca', 'Scarica', 'Aggiungi', 'Salva', 'Libreria', 'Giochi', 'Amici', 'Messaggi', 'IA', 'Musica', 'Salvati', 'Cronologia', 'Impostazioni', 'Aiuto', 'Creato da', 'Controller'],
+  pt: ['Bem-vindo', 'Próximo', 'Pular', 'Voltar', 'Concluir', 'Pesquisar jogos ou configurações...', 'Jogar', 'Baixar', 'Adicionar', 'Salvar', 'Biblioteca', 'Jogos', 'Amigos', 'Mensagens', 'IA', 'Música', 'Salvos', 'Histórico', 'Configurações', 'Ajuda', 'Criado por', 'Controle'],
+  ru: ['Добро пожаловать', 'Далее', 'Пропустить', 'Назад', 'Готово', 'Поиск игр или настроек...', 'Играть', 'Скачать', 'Добавить', 'Сохранить', 'Библиотека', 'Игры', 'Друзья', 'Сообщения', 'ИИ', 'Музыка', 'Сохранённое', 'История', 'Настройки', 'Помощь', 'Создатели', 'Геймпад'],
+  ar: ['أهلاً وسهلاً', 'التالي', 'تخطي', 'رجوع', 'إنهاء', 'ابحث عن الألعاب أو الإعدادات...', 'العب', 'تنزيل', 'إضافة', 'حفظ', 'المكتبة', 'الألعاب', 'الأصدقاء', 'الرسائل', 'الذكاء الاصطناعي', 'الموسيقى', 'المحفوظات', 'السجل', 'الإعدادات', 'المساعدة', 'من صنع', 'وحدة التحكم'],
+  ja: ['ようこそ', '次へ', 'スキップ', '戻る', '完了', 'ゲームや設定を検索...', 'プレイ', 'ダウンロード', '追加', '保存', 'ライブラリ', 'ゲーム', 'フレンド', 'メッセージ', 'AI', '音楽', '保存済み', '履歴', '設定', 'ヘルプ', '制作', 'コントローラー'],
+  zh: ['欢迎', '下一步', '跳过', '返回', '完成', '搜索游戏或设置...', '开始游戏', '下载', '添加', '收藏', '游戏库', '游戏', '好友', '消息', '人工智能', '音乐', '已收藏', '历史记录', '设置', '帮助', '制作者', '手柄'],
+  ko: ['환영합니다', '다음', '건너뛰기', '뒤로', '완료', '게임 또는 설정 검색...', '플레이', '다운로드', '추가', '저장', '라이브러리', '게임', '친구', '메시지', 'AI', '음악', '저장됨', '기록', '설정', '도움말', '제작', '컨트롤러'],
+  az: ['Xoş gəlmisiniz', 'Növbəti', 'Keç', 'Geri', 'Bitir', 'Oyun və ya ayar axtar...', 'Oyna', 'Yüklə', 'Əlavə et', 'Saxla', 'Kitabxana', 'Oyunlar', 'Dostlar', 'Mesajlar', 'Süni İntellekt', 'Musiqi', 'Saxlanılanlar', 'Tarixçə', 'Ayarlar', 'Kömək', 'Yaradıcılar', 'Kontroller']
 };
 const I18N = Object.fromEntries(Object.entries(I18N_RAW).map(([l, arr]) => [l, Object.fromEntries(I18N_KEYS.map((k, i) => [k, arr[i]]))]));
 
@@ -330,6 +330,13 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.24', date: '2026-12-03', title: 'Yeni: Kontrolcü sekmesi',
+    items: [
+      ['🎮', 'Canlı kontrolcü testi', 'Kolunu bağla: bastığın her tuş ekrandaki kontrolcüde anında parlar. DualSense, DualShock 4, Xbox ve PC kolları otomatik tanınır.'],
+      ['🕹️', 'Analog ve tetik takibi', 'İki analog çubuk X/Y değerleri ve ölü bölgesiyle, L2/R2 tetikler %0–100 doluluk çubuğuyla gerçek zamanlı gösterilir.'],
+      ['📳', 'Titreşim ve kalibrasyon', 'Hafif ve güçlü motoru ayrı ayrı test et; ölü bölgeyi elle ayarla ya da tek tuşla otomatik kalibre et.']
+    ]
+  },  {
     v: '1.0.23', date: '2026-11-27', title: 'Hatalar ve eksikler giderildi',
     items: [
       ['🧹', 'Eski özelliklerden kalan yazılar', 'Kaldırılan arkadaşlar, mesajlar ve sunucu özelliklerinden kalan yanlış yazılar ve ayarlar temizlendi.'],

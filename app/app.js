@@ -30,7 +30,7 @@ const DEFAULTS = {
   friends: [], requestsIn: [], requestsOut: [], blocked: [], reports: [],
   chats: {}, unread: {}, lastChat: '', aiChat: [], aiWarned: false,
   bg: '', bgType: '', bgDim: 0.55, userTracks: [], rail: true, musicRepeat: 'all',
-  micId: '', spkId: '', seenVersion: '', padNav: true, themeSound: true, themeSoundVol: 0.7
+  micId: '', spkId: '', seenVersion: '', padNav: true, themeSound: true, themeSoundVol: 0.7, padDeadzone: 0.1
 };
 function deepMerge(a, b) {
   for (const k in b) {
@@ -771,7 +771,7 @@ function finishSetup() {
 const NAV = [
   { id: 'library', tip: 'Eklediğin oyunlar' }, { id: 'catalog', tip: 'PS1 – PS5 oyun kataloğu' },
   { id: 'ai', tip: 'Kizuna AI ile sohbet et' }, { id: 'music', tip: 'Müzik ayarlama' },
-  { id: 'saved', tip: 'Kaydettiğin oyunlar' }, { id: 'history', tip: 'Geçmiş etkinliklerin' }, { id: 'settings', tip: 'Tema, yıl, ses, gizlilik...' }, { id: 'help', tip: 'Yardım ve SSS' }
+  { id: 'saved', tip: 'Kaydettiğin oyunlar' }, { id: 'history', tip: 'Geçmiş etkinliklerin' }, { id: 'pad', tip: 'Kontrolcü testi: tuşlar, analoglar, tetikler, titreşim' }, { id: 'settings', tip: 'Tema, yıl, ses, gizlilik...' }, { id: 'help', tip: 'Yardım ve SSS' }
 ];
 let current = 'library';
 function showApp(first) {
@@ -918,6 +918,7 @@ const Pad = (() => {
     const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
     if (!pad) { cancelAnimationFrame(raf); raf = 0; return; }
     const b = pad.buttons.map(x => x.pressed), ax = pad.axes, now = performance.now();
+    if (current === 'pad') { prev = b; return; }   // the controller test tab owns every button (hold Ⓑ there to leave)
     const pressed = i => b[i] && !prev[i];
     let dir = '';
     if (b[12] || ax[1] < -0.55) dir = 'up'; else if (b[13] || ax[1] > 0.55) dir = 'down'; else if (b[14] || ax[0] < -0.55) dir = 'left'; else if (b[15] || ax[0] > 0.55) dir = 'right';
@@ -931,7 +932,7 @@ const Pad = (() => {
     if (pressed(3) && !$('#app').classList.contains('hidden')) { $('#search').focus(); setFocus($('#search')); }
     if (pressed(2)) Music.toggle();
     if (pressed(9)) { const t = $('#railToggle'); if (t && !$('#app').classList.contains('hidden')) t.click(); }
-    if (Math.abs(ax[3] || 0) > 0.2) { const v = $('#modal').classList.contains('hidden') ? $('#view') : $('#modalCard'); if (v) v.scrollTop += (ax[3] || 0) * 18; }
+    if (Math.abs(ax[3] || 0) > Math.max(0.2, S.padDeadzone || 0)) { const v = $('#modal').classList.contains('hidden') ? $('#view') : $('#modalCard'); if (v) v.scrollTop += (ax[3] || 0) * 18; }
     prev = b;
   }
   return {
@@ -942,7 +943,7 @@ const Pad = (() => {
 /* ---------- Controller ---------- */
 function padCheck() {
   const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
-  if (pads.length) { $('#padBtn').classList.add('on'); toast(`🎮 Bağlı kontrolcü: <b>${esc(pads[0].id)}</b>`, 'ok'); return; }
+  if (pads.length) { $('#padBtn').classList.add('on'); if (!$('#app').classList.contains('hidden')) return go('pad'); toast(`🎮 Bağlı kontrolcü: <b>${esc(pads[0].id)}</b>`, 'ok'); return; }
   const c = openModal(`<div class="pad-modal"><div class="pad-anim">${icon('pad', 90)}</div><h2>Kontrolcünü bağla</h2>
     <p>Kolunu (DualShock / DualSense / Xbox) USB kablo veya Bluetooth ile bağla, sonra <b>herhangi bir tuşa bas</b>.</p>
     <p class="muted small" id="padStatus">Kontrolcü bekleniyor...</p>${tipBox('Bağlandıktan sonra Kizuna’yı kolunla gezebilirsin: yön tuşları ile seç, Ⓐ ile tıkla, Ⓑ ile geri, LB/RB ile bölümler arasında geç. Oyun içi tuş eşleştirmesi emülatörün kendi “Controller” menüsünden yapılır.')}</div>`);
