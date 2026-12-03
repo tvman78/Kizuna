@@ -1082,3 +1082,26 @@ body.psx-on #app, body.psx-on #toasts, body.psx-on .news-btn { visibility: hidde
 .pl-motion b { font-family: 'Consolas', monospace; text-align: right; color: var(--text); font-size: 12px; }
 .pl-touch { fill: var(--accent); stroke: #fff; stroke-width: 2; opacity: 0; filter: url(#plGlow); transition: opacity .08s; pointer-events: none; }
 .pl-touch.on { opacity: 1; }
+/* ---------- Rail icons: a short animation of their own when clicked ---------- */
+.nav-item .ic { transform-box: fill-box; transform-origin: center; }
+.nav-item .ic.ic-pop { animation: .62s cubic-bezier(.3, 1.6, .5, 1) both navPop; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 80%, transparent)); }
+[data-nav="library"] .ic.ic-pop { animation-name: navBooks; transform-origin: 50% 90%; }
+[data-nav="catalog"] .ic.ic-pop { animation-name: navGrid; }
+[data-nav="ai"] .ic.ic-pop { animation-name: navSpark; animation-duration: .75s; }
+[data-nav="music"] .ic.ic-pop { animation-name: navBounce; transform-origin: 50% 100%; }
+[data-nav="saved"] .ic.ic-pop { animation-name: navDrop; transform-origin: 50% 0; }
+[data-nav="history"] .ic.ic-pop { animation-name: navRewind; animation-duration: .8s; animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+[data-nav="pad"] .ic.ic-pop { animation-name: navRumble; animation-duration: .55s; animation-timing-function: linear; }
+[data-nav="settings"] .ic.ic-pop { animation-name: navGear; animation-duration: .8s; animation-timing-function: cubic-bezier(.3, 1.3, .5, 1); }
+[data-nav="help"] .ic.ic-pop { animation-name: navWobble; animation-duration: .7s; }
+@keyframes navPop { 0% { transform: scale(.7); } 55% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes navBooks { 0% { transform: rotate(0); } 25% { transform: rotate(-14deg) scale(1.1); } 55% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+@keyframes navGrid { 0% { transform: scale(.6) rotate(-90deg); opacity: .4; } 60% { transform: scale(1.2) rotate(8deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes navSpark { 0% { transform: scale(.6) rotate(0); } 50% { transform: scale(1.35) rotate(160deg); } 100% { transform: scale(1) rotate(360deg); } }
+@keyframes navBounce { 0%, 100% { transform: translateY(0) scale(1); } 20% { transform: translateY(0) scale(1.15, .8); } 45% { transform: translateY(-7px) scale(.92, 1.1) rotate(-8deg); } 70% { transform: translateY(0) scale(1.08, .92) rotate(5deg); } 85% { transform: translateY(-2px) rotate(-2deg); } }
+@keyframes navDrop { 0% { transform: translateY(-9px) scaleY(.7); opacity: 0; } 50% { transform: translateY(2px) scaleY(1.15); opacity: 1; } 75% { transform: translateY(-1px) scaleY(.95); } 100% { transform: none; } }
+@keyframes navRewind { 0% { transform: rotate(0) scale(1); } 40% { transform: rotate(-200deg) scale(1.2); } 100% { transform: rotate(-360deg) scale(1); } }
+@keyframes navRumble { 0%, 100% { transform: translate(0, 0) rotate(0); } 10% { transform: translate(-2px, 1px) rotate(-6deg); } 20% { transform: translate(2px, -1px) rotate(6deg); } 30% { transform: translate(-2px, 0) rotate(-5deg); } 40% { transform: translate(2px, 1px) rotate(5deg); } 55% { transform: translate(-1px, 0) rotate(-3deg) scale(1.1); } 70% { transform: translate(1px, 0) rotate(2deg); } 85% { transform: translate(0, 0) rotate(-1deg); } }
+@keyframes navGear { 0% { transform: rotate(0) scale(1); } 60% { transform: rotate(200deg) scale(1.15); } 100% { transform: rotate(180deg) scale(1); } }
+@keyframes navWobble { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-16deg) scale(1.15); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .nav-item .ic.ic-pop { animation: none; filter: none; } }

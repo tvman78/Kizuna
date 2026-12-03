@@ -812,6 +812,8 @@ function go(id, arg) {
   current = id;
   if (!S.visited.includes(id)) { S.visited.push(id); save(); const d = $(`[data-nav="${id}"] .new-dot`); if (d) d.remove(); }
   $$('#nav .nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id));
+  const navIc = $(`#nav [data-nav="${id}"] .ic`);   // each rail icon plays its own little animation
+  if (navIc) { navIc.classList.remove('ic-pop'); void navIc.getBoundingClientRect(); navIc.classList.add('ic-pop'); navIc.addEventListener('animationend', () => navIc.classList.remove('ic-pop'), { once: true }); }
   const v = $('#view'); v.className = 'view-' + id; v.innerHTML = '';
   VIEWS[id](v, arg);
   cloudify(v); hydrate(v); v.scrollTop = 0;
