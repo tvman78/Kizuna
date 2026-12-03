@@ -1,5 +1,6 @@
 // Builds mobile/www from the desktop UI (../app) + the PS1 emulator (EmulatorJS, GPL-3.0, PCSX ReARMed core).
 // Run from the mobile folder:  node scripts/prepare.js
+// GitHub Actions (.github/workflows/mobile.yml) runs this before building the Android APK and the iOS IPA.
 const fs = require('fs'), path = require('path');
 const here = path.join(__dirname, '..'), app = path.join(here, '..', 'app'), www = path.join(here, 'www');
 const ejs = path.join(here, 'node_modules', '@emulatorjs', 'emulatorjs', 'data');

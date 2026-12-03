@@ -2,6 +2,8 @@
 /* Kizuna — main-process services | Made by: Tv Man & FKOAC
    - Window state (size / maximized / fullscreen) persisted across restarts
    - One-click emulator install from the emulators' official GitHub releases
+   - Launch preparation for Kizuna-installed emulators: BIOS lookup, first-run wizards skipped,
+     resolution / VSync and the Controller tab's stick deadzone written to the emulator settings
    - Game cover art lookup (Wikipedia REST API), cached on disk
    - Offline voice-recognition models (Vosk) downloaded once and served via kzres:// */
 const { app, ipcMain, net, protocol, shell, screen, dialog } = require('electron');

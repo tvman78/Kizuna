@@ -1,5 +1,9 @@
 'use strict';
-/* Kizuna — Electron main process | Made by: Tv Man & FKOAC */
+/* Kizuna — Electron main process | Made by: Tv Man & FKOAC
+   - Creates the window, keeps a single running instance and limits permissions
+     (WebHID only for Sony controllers: battery, light bar, adaptive triggers in the Controller tab)
+   - Launches games in the emulators and reports early crashes back to the UI
+   - File pickers, Kizuna AI (ai.js), auto-update (updater.js) and services (services.js) */
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeImage, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
