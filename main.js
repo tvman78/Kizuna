@@ -42,7 +42,15 @@ function createWindow() {
 app.whenReady().then(() => {
   const PERMS = ['media', 'fullscreen', 'notifications', 'clipboard-sanitized-write', 'speaker-selection'];
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(PERMS.includes(perm)));
-  session.defaultSession.setPermissionCheckHandler((wc, perm) => PERMS.includes(perm));
+  session.defaultSession.setPermissionCheckHandler((wc, perm) => PERMS.includes(perm) || perm === 'hid');
+  /* WebHID: only Sony controllers (vendor 054C), read-only use for the DualSense battery level in the Controller tab */
+  const SONY = 0x054c;
+  session.defaultSession.setDevicePermissionHandler(d => d.deviceType === 'hid' && d.device && d.device.vendorId === SONY);
+  session.defaultSession.on('select-hid-device', (e, details, cb) => {
+    e.preventDefault();
+    const d = (details.deviceList || []).find(x => x.vendorId === SONY);
+    cb(d ? d.deviceId : '');
+  });
   registerAi();
   registerUpdater(() => win);
   registerServices(() => win);

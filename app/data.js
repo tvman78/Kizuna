@@ -330,6 +330,12 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.25', date: '2026-12-03', title: 'DualSense pil bilgisi',
+    items: [
+      ['🔋', 'DualSense pil seviyesi', 'Kontrolcü sekmesinde DualSense kolunun pil yüzdesi, şarj durumu ve USB / Bluetooth bağlantısı görünür. Pil azalınca Kizuna seni uyarır.']
+    ]
+  },
+  {
     v: '1.0.24', date: '2026-12-03', title: 'Yeni: Kontrolcü sekmesi',
     items: [
       ['🎮', 'Canlı kontrolcü testi', 'Kolunu bağla: bastığın her tuş ekrandaki kontrolcüde anında parlar. DualSense, DualShock 4, Xbox ve PC kolları otomatik tanınır.'],

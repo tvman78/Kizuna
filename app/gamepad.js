@@ -99,6 +99,83 @@
       <div class="pl-bar-scale"><span>0</span><span>50</span><span>100</span></div>
     </div>`;
 
+  /* ---------- DualSense battery (WebHID) ----------
+     The Gamepad API has no battery field, so the DualSense's own HID input report is read (read-only):
+     USB report 0x01 / Bluetooth report 0x31 carry a status byte — low nibble = level 0–10, high nibble =
+     0 discharging, 1 charging, 2 full, ≥0xA error. Over Bluetooth the pad first sends a short report 0x01
+     without battery; reading feature report 0x05 switches it to the full 0x31 report. */
+  const Bat = (() => {
+    const VID = 0x054c, PIDS = [0x0ce6, 0x0df2];
+    let dev = null, info = null, onChange = null, opening = null, featTried = false, lowWarned = false;
+    const isDS = d => d && d.vendorId === VID && PIDS.includes(d.productId);
+    function parse(e) {
+      const { reportId: id, data } = e;
+      let off = -1, conn = '';
+      if (id === 0x01 && data.byteLength >= 53) { off = 52; conn = 'USB'; }
+      else if (id === 0x31 && data.byteLength >= 54) { off = 53; conn = 'Bluetooth'; }
+      else if (id === 0x01) {   // Bluetooth "simple" report: ask for the full one once
+        if (!featTried) { featTried = true; dev.receiveFeatureReport(0x05).catch(() => {}); }
+        if (!info) set({ conn: 'Bluetooth', pct: null, state: 'wait' });
+        return;
+      }
+      if (off < 0) return;
+      const s = data.getUint8(off), lvl = s & 0x0f, chg = s >> 4;
+      const state = chg === 0 ? 'discharging' : chg === 1 ? 'charging' : chg === 2 ? 'full' : 'error';
+      const pct = state === 'full' ? 100 : state === 'error' ? null : Math.min(100, lvl * 10 + 5);
+      set({ conn, pct, state });
+    }
+    function set(n) {
+      if (info && info.conn === n.conn && info.pct === n.pct && info.state === n.state) return;
+      info = n; if (onChange) onChange(info);
+      if (n.state === 'discharging' && n.pct != null && n.pct <= 15 && !lowWarned) { lowWarned = true; toast(`🔋 DualSense pili azaldı: %${n.pct} — kolu şarja tak`, 'warn', 6000); }
+      if (n.state !== 'discharging') lowWarned = false;
+    }
+    async function open(d) {
+      try { if (!d.opened) await d.open(); } catch (e) { console.warn('DualSense HID', e); return false; }
+      dev = d; featTried = false; info = null; d.addEventListener('inputreport', parse);
+      return true;
+    }
+    return {
+      supported: () => !!navigator.hid,
+      get info() { return info; },
+      get linked() { return !!dev; },
+      watch(fn) { onChange = fn; },
+      /* ask = true only from a click (the HID device picker needs a user gesture) */
+      start(ask) {
+        if (dev || !navigator.hid) return Promise.resolve(!!dev);
+        if (opening) return opening;
+        opening = (async () => {
+          let d = (await navigator.hid.getDevices()).find(isDS);
+          if (!d && ask) { try { d = (await navigator.hid.requestDevice({ filters: PIDS.map(productId => ({ vendorId: VID, productId })) })).find(isDS); } catch {} }
+          return d ? open(d) : false;
+        })().finally(() => { opening = null; });
+        return opening;
+      },
+      stop() {
+        if (!dev) return;
+        dev.removeEventListener('inputreport', parse);
+        dev.close().catch(() => {}); dev = null; info = null;
+      }
+    };
+  })();
+  navigator.hid && navigator.hid.addEventListener('disconnect', e => { if (e.device && e.device.vendorId === 0x054c) { Bat.stop(); if (st) st.sig = ''; } });
+
+  function batHTML(i) {
+    if (!Bat.linked) return Bat.supported() ? `<button class="pl-tag pl-batbtn" id="plBatBtn">🔋 Pil bilgisini göster</button>` : '';
+    if (!i || i.state === 'wait') return `<span class="pl-tag">${i && i.conn ? esc(i.conn) + ' · ' : ''}Pil okunuyor…</span>`;
+    if (i.state === 'error') return `<span class="pl-tag off">${esc(i.conn)} · Pil hatası (sıcaklık / şarj)</span>`;
+    const p = i.pct, lvl = p <= 15 ? 'low' : p <= 35 ? 'mid' : 'hi';
+    const tail = i.state === 'charging' ? 'Şarj oluyor ⚡' : i.state === 'full' ? 'Dolu' : '';
+    const num = /^(tr|az)$/.test(S.lang) ? '%' + p : p + '%';
+    return `<span class="pl-tag pl-bat ${lvl} ${i.state}"><i class="pl-batic"><i style="width:${p}%"></i></i><b>${num}</b>${tail ? `<span>${tail}</span>` : ''}</span><span class="pl-tag">${esc(i.conn)}</span>`;
+  }
+  function renderBat() {
+    const el = st && $('#plBat'); if (!el) return;
+    el.innerHTML = batHTML(Bat.info); hydrate(el);
+    const b = $('#plBatBtn'); if (b) b.onclick = async () => { b.disabled = true; const ok = await Bat.start(true); if (!ok) toast('DualSense pil bilgisine erişilemedi. Kolu çıkarıp tekrar tak ve yeniden dene.', 'warn'); renderBat(); };
+  }
+  Bat.watch(() => renderBat());
+
   let st = null;   // live state of the open tab
 
   VIEWS.pad = v => {
@@ -152,7 +229,7 @@
     st.raf = requestAnimationFrame(loop);
   };
 
-  function stop() { if (st) { cancelAnimationFrame(st.raf); try { const p = activePad(); if (p && p.vibrationActuator) p.vibrationActuator.reset && p.vibrationActuator.reset(); } catch {} } st = null; }
+  function stop() { Bat.stop(); if (st) { cancelAnimationFrame(st.raf); try { const p = activePad(); if (p && p.vibrationActuator) p.vibrationActuator.reset && p.vibrationActuator.reset(); } catch {} } st = null; }
   function activePad() {
     const pads = listPads(); if (!pads.length) return null;
     return pads.find(p => p.index === st.idx) || pads[0];
@@ -182,7 +259,8 @@
       const vib = !!(pad.vibrationActuator);
       b.className = 'pl-badge ok ' + k.fam;
       b.innerHTML = `<i class="pl-dot"></i><div><b>${esc(k.name)}</b><small>Bağlı · Kontrolcü #${pad.index + 1} · ${pad.mapping === 'standard' ? 'Standart eşleşme' : 'Özel eşleşme'}</small></div>
-        <span class="pl-tag">${pad.buttons.length} tuş</span><span class="pl-tag">${pad.axes.length} eksen</span><span class="pl-tag ${vib ? '' : 'off'}">${vib ? 'Titreşim ✓' : 'Titreşim yok'}</span>`;
+        <span class="pl-tag">${pad.buttons.length} tuş</span><span class="pl-tag">${pad.axes.length} eksen</span><span class="pl-tag ${vib ? '' : 'off'}">${vib ? 'Titreşim ✓' : 'Titreşim yok'}</span>${/^DualSense/.test(k.name) ? '<span class="pl-batwrap" id="plBat"></span>' : ''}`;
+      if (/^DualSense/.test(k.name)) { renderBat(); Bat.start(false).then(renderBat); } else Bat.stop();
       $('#plInfo').innerHTML = `<code>${esc(pad.id)}</code>`;
       $('#plRawB').innerHTML = pad.buttons.map((_, i) => `<span data-rb="${i}" title="${esc(st.names[i] || 'Tuş ' + i)}">${i}</span>`).join('');
       $('#plRawA').innerHTML = pad.axes.map((_, i) => `<div><small>Eksen ${i}</small><span class="pl-axbar"><i data-ra="${i}"></i></span><b data-rav="${i}">0.00</b></div>`).join('');

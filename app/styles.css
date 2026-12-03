@@ -1037,3 +1037,17 @@ body.psx-on #app, body.psx-on #toasts, body.psx-on .news-btn { visibility: hidde
 @media (max-width: 1100px) { .pl-stage { grid-template-columns: 1fr 1fr; } .pl-center { grid-column: 1 / -1; order: -1; } }
 @media (max-width: 640px) { .pl-stage { grid-template-columns: 1fr; } .pl-center { min-height: 240px; padding: 10px; } .pl-badge { border-radius: 16px; } .pl-hint { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .pl-dot, .pl-wait-ic { animation: none; } }
+/* DualSense battery */
+.pl-batwrap { display: contents; }
+.pl-batbtn { border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); cursor: pointer; font-family: var(--font); }
+.pl-batbtn:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.pl-bat { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.pl-batic { position: relative; width: 22px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; padding: 1px; display: inline-block; }
+.pl-batic::after { content: ''; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; border-radius: 0 1px 1px 0; background: currentColor; }
+.pl-batic > i { display: block; height: 100%; border-radius: 1.5px; background: currentColor; }
+.pl-bat.mid { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.pl-bat.low { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); animation: plLow 1.2s ease-in-out infinite; }
+.pl-bat.charging .pl-batic > i { animation: plCharge 1.6s ease-in-out infinite; }
+@keyframes plLow { 50% { opacity: .55; } }
+@keyframes plCharge { 0% { opacity: .45; } 50% { opacity: 1; } 100% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pl-bat.low, .pl-bat.charging .pl-batic > i { animation: none; } }.pl-bat > b { font-weight: 700; } .pl-bat > span::before { content: '· '; opacity: .6; }
