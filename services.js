@@ -226,7 +226,45 @@ function pairedCue(game) {
   try { const cues = fs.readdirSync(dir).filter(f => /\.cue$/i.test(f)); if (cues.length === 1) return path.join(dir, cues[0]); } catch {}
   return game;
 }
-async function prepareLaunch(id, emulator, game, scale, vsync = true) {
+/* Stick deadzone from the Controller tab → the emulator's own controller settings.
+   Only existing controller sections / lines are changed, so bindings the emulator created stay untouched. */
+function patchIniIf(file, secs, kv) {
+  let txt; try { txt = fs.readFileSync(file, 'utf8'); } catch { return; }
+  const p = {}; for (const s of secs) if (txt.includes(`[${s}]`)) p[s] = kv;
+  if (Object.keys(p).length) patchIni(file, p);
+}
+function filesIn(dir, re, depth = 2) {
+  let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; }
+  return ents.flatMap(e => e.isDirectory() ? (depth > 0 ? filesIn(path.join(dir, e.name), re, depth - 1) : []) : re.test(e.name) ? [path.join(dir, e.name)] : []);
+}
+function rewriteLines(file, fn) {
+  let txt; try { txt = fs.readFileSync(file, 'utf8'); } catch { return; }
+  const eol = txt.includes('\r\n') ? '\r\n' : '\n', ctx = {};
+  const out = txt.split(/\r?\n/).map(l => fn(l, ctx)).join(eol);
+  if (out !== txt) fs.writeFileSync(file, out);
+}
+function applyDeadzone(id, base, dz) {
+  if (!(dz >= 0 && dz <= 0.5)) return;
+  try {
+    if (id === 'ps1') patchIniIf(path.join(base, 'settings.ini'), ['Pad1', 'Pad2'], { AnalogDeadzone: dz.toFixed(2) });       // DuckStation 0–1
+    else if (id === 'ps2') patchIniIf(path.join(base, 'inis', 'PCSX2.ini'), ['Pad1', 'Pad2'], { Deadzone: dz.toFixed(2) });    // PCSX2 0–1
+    else if (id === 'ps3') {   // RPCS3: per handler — XInput / SDL use 0–32767, DualSense / DualShock use 0–255
+      for (const f of filesIn(path.join(base, 'config', 'input_configs'), /\.yml$/i)) rewriteLines(f, (l, c) => {
+        const h = l.match(/^\s*Handler:\s*"?([^"]+?)"?\s*$/); if (h) c.h = h[1];
+        const m = l.match(/^(\s*)(Left|Right) Stick Deadzone:\s*\d+\s*$/);
+        if (!m || !c.h) return l;
+        const max = /^(XInput|SDL)$/i.test(c.h) ? 32767 : /^(DualSense|DualShock 4|DualShock 3)$/i.test(c.h) ? 255 : 0;
+        return max ? `${m[1]}${m[2]} Stick Deadzone: ${Math.round(dz * max)}` : l;
+      });
+    } else if (id === 'ps4') { // shadPS4: "analog_deadzone = leftjoystick, inner, outer" (0–127)
+      for (const f of filesIn(path.join(base, 'user', 'input_config'), /\.ini$/i, 0)) rewriteLines(f, l => {
+        const m = l.match(/^(\s*analog_deadzone\s*=\s*(?:left|right)joystick\s*,\s*)\d+(\s*,\s*\d+\s*)$/);
+        return m ? `${m[1]}${Math.round(dz * 127)}${m[2]}` : l;
+      });
+    }
+  } catch {}
+}
+async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone) {
   let target = game;
   if ((id === 'ps1' || id === 'ps2') && /\.bin$/i.test(game)) target = pairedCue(game);
   if (id === 'ps3' && !/(^|[\\/])eboot\.bin$|\.(iso|self|elf)$/i.test(game))
@@ -255,6 +293,7 @@ async function prepareLaunch(id, emulator, game, scale, vsync = true) {
     if (!fs.existsSync(path.join(base, 'dev_flash', 'vsh', 'module', 'vsh.self')))
       return { ok: false, code: 'firmware', error: 'RPCS3 için PS3 sistem yazılımı kurulu değil.' };
   } else if (id === 'ps4') await initShadPs4(emulator);
+  if (typeof deadzone === 'number') applyDeadzone(id, base, deadzone);
   return { ok: true, game: target };
 }
 

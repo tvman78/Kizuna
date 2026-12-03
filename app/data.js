@@ -330,6 +330,16 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.26', date: '2026-12-03', title: 'Kontrolcü: ışık, adaptif tetik ve daha fazlası',
+    items: [
+      ['💡', 'Işık çubuğu ve LED’ler', 'DualSense ve DualShock 4’ün ışık rengini seç; DualSense’te oyuncu ışıklarını ve mikrofon ışığını ayarla.'],
+      ['🎚️', 'Adaptif tetikler', 'DualSense’in L2/R2 tetiklerine direnç, silah tetiği ya da titreşim ver; hazır ayarlarla tek tıkla dene.'],
+      ['🧭', 'Hareket sensörü ve dokunmatik yüzey', 'Kolu eğince ekrandaki kol da eğilir; dokunmatik yüzeye dokunduğun yer canlı görünür.'],
+      ['🔋', 'DualShock 4 pil bilgisi', 'PS4 kolunun pil yüzdesi ve şarj durumu da artık görünür.'],
+      ['🎯', 'Ölü bölge oyunlarda da', 'Ayarladığın ölü bölge, Kizuna’nın kurduğu emülatörlere de uygulanır.']
+    ]
+  },
+  {
     v: '1.0.25', date: '2026-12-03', title: 'DualSense pil bilgisi',
     items: [
       ['🔋', 'DualSense pil seviyesi', 'Kontrolcü sekmesinde DualSense kolunun pil yüzdesi, şarj durumu ve USB / Bluetooth bağlantısı görünür. Pil azalınca Kizuna seni uyarır.']

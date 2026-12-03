@@ -1258,7 +1258,7 @@ async function launch(g) {
   if (!emu) { toast(`${c.emu} bağlı değil — önce Ayarlar › Emülatörler'den bağla`, 'warn'); return go('settings', 'emu'); }
   toast(`🚀 <b>${esc(g.title)}</b> başlatılıyor...`);
   ThemeSound.hold('game', true); // ambience stays quiet while a game is running
-  const r = await api.launch({ consoleId: g.console, emulator: emu, game: g.path, fullscreen: S.graphics.fullscreen, scale: S.graphics.scale, vsync: S.graphics.vsync !== false });
+  const r = await api.launch({ consoleId: g.console, emulator: emu, game: g.path, fullscreen: S.graphics.fullscreen, scale: S.graphics.scale, vsync: S.graphics.vsync !== false, deadzone: S.padDzSet && typeof S.padDeadzone === 'number' ? S.padDeadzone : undefined });
   if (!r.ok) {
     ThemeSound.hold('game', false);
     if (r.code === 'bios') { api.emu.open(g.console, 'bios'); go('settings', 'emu'); return toast('📁 ' + esc(r.error), 'warn', 8000); }
@@ -1880,6 +1880,9 @@ VIEWS.help = v => {
     ['PS5 oyunları neden doğrudan çalışmıyor?', 'Şu an PC için çalışan bir PS5 emülatörü yok. PS5 oyunlarının birçoğunun resmi PC sürümü var; İndir butonu seni oraya götürür.'],
     ['Donma / kasma olur mu?', 'Performans bilgisayarına ve emülatöre bağlıdır. PS1/PS2 çoğu PC’de akıcıdır; PS3 güçlü işlemci ister; PS4 desteği deneyseldir. Ayarlar › Grafik’ten çözünürlük ölçeğini düşürürsen oyunlar daha akıcı çalışır.'],
     ['Kontrolcümü nasıl bağlarım?', 'Kolunu USB/Bluetooth ile bağla ve bir tuşa bas. Artık Kizuna’yı kolunla gezebilirsin: yön tuşları ile seç, A ile tıkla, B ile geri, LB/RB ile bölümler. Oyun içi tuş eşleştirmesi emülatörün kendi menüsünden yapılır.'],
+    ['Kontrolcü sekmesinde neler var?', 'Kolunu bağlayınca bastığın her tuş ekrandaki kontrolcüde parlar. Analog çubukları, L2/R2 basma gücünü görür, titreşimi test eder ve ölü bölgeyi kalibre edersin. DualSense ve DualShock 4’te pil durumu, ışık çubuğu rengi, hareket sensörü ve dokunmatik yüzey de vardır; DualSense’te ayrıca adaptif tetikleri, oyuncu ışıklarını ve mikrofon ışığını ayarlarsın.'],
+    ['Ölü bölge oyunlarda da geçerli mi?', 'Evet. Kontrolcü sekmesinde ölü bölgeyi değiştirdiysen, oyunu başlatırken bu değer Kizuna’nın kurduğu emülatörlere (DuckStation, PCSX2, RPCS3, shadPS4) de yazılır. Kendin bağladığın emülatörlerin ayarlarına dokunulmaz.'],
+    ['Işık ve adaptif tetikler neden çalışmıyor?', 'Bu özellikler Windows sürümünde, kol Kizuna’ya özel olarak bağlandığında çalışır: Kontrolcü sekmesinde “Etkinleştir” düğmesine bir kez bas. Telefonda bu özellikler yoktur. Oyun açıldığında emülatör kendi ışık ve tetik ayarlarını gönderebilir.'],
     ['Ban kuralları', 'Ceza süresi suçun ağırlığına göre değişir: küfür ilk seferde 1 gün, başkasına ağır hakaret ilk seferde 3 gün. Aynı ihlali her tekrarlayışta süre iki katına çıkar (1 → 2 → 4 → 8 gün…). Kizuna AI’ye uygunsuz yazarsan önce uyarılırsın; devam edersen 20 saniye sonra ban başlar ve uygulama yeniden açılsa bile ban ekranı görünür.']
   ];
   v.innerHTML = head(T('nav.help'), 'Sık sorulan sorular, sesli komutlar ve rehberler.',
@@ -1900,6 +1903,7 @@ const TOUR = [
   { sel: '.view-catalog .tabs', text: 'Konsola göre filtrele (eskiden yeniye). Bir konsol seçince emülatörünü tek tıkla <b>Kizuna’ya kurabilirsin</b>.' },
   { sel: '#addGameBtn', before: () => go('library'), text: '➕ <b>Buradan oyun ekleyebilirsin</b> — kendi oyun dosyanı seç, kütüphanene eklensin, tek tıkla oyna.' },
   { sel: '#padBtn', text: '🕹️ <b>Şimdi buraya tıkla ve kontrolcünü bağla.</b> Kolunu USB ya da Bluetooth ile bağlayıp bir tuşa bas.', click: true, after: closeModal },
+  { sel: '[data-nav="pad"]', text: '🎮 <b>Kontrolcü</b> — kolunu test et: tuşlar, analoglar, tetikler, titreşim, pil, ışık rengi ve adaptif tetikler.' },
   { sel: '#newsBtn', text: '📰 <b>Yenilikler</b> — her güncellemede neler eklendiğini buradan görebilirsin.' },
   { sel: '[data-nav="ai"]', text: '🤖 <b>Kizuna AI</b> — kendi yapay zekan. Sohbet et, oyun önerisi al, ayarları ona söyle.' },
   { sel: '#voiceBtn', text: '🎙️ <b>Sesli komut</b> — “yıl 2077”, “tema hawaii”, “müziği çal” de, gerisini Kizuna yapar.' },

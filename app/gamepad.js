@@ -59,7 +59,7 @@
       <path class="pl-body" d="M150 66 H450 C520 66 560 104 575 172 L598 290 C606 340 570 374 530 367 C500 362 482 338 462 306 L432 268 H168 L138 306 C118 338 100 362 70 367 C30 374 -6 340 2 290 L25 172 C40 104 80 66 150 66 Z"/>
       <path d="M150 66 H450 C520 66 560 104 575 172 L580 196 C560 120 520 84 450 84 H150 C80 84 40 120 20 196 L25 172 C40 104 80 66 150 66 Z" fill="url(#plRim)"/>
       <!-- touchpad / centre -->
-      ${ps ? `<g class="pl-btn" data-b="17"><rect x="222" y="78" width="156" height="92" rx="14"/><text x="300" y="130" class="pl-lbl dim">TOUCHPAD</text></g>`
+      ${ps ? `<g class="pl-btn" data-b="17"><rect x="222" y="78" width="156" height="92" rx="14"/><text x="300" y="130" class="pl-lbl dim">TOUCHPAD</text></g><circle class="pl-touch" data-touch="0" r="8" cx="300" cy="124"/><circle class="pl-touch" data-touch="1" r="8" cx="300" cy="124"/>`
         : `<g class="pl-btn" data-b="17"><rect x="284" y="112" width="32" height="14" rx="7"/></g>`}
       <g class="pl-btn" data-b="8"><rect x="${ps ? 196 : 238}" y="${ps ? 86 : 150}" width="14" height="26" rx="7"/></g>
       <g class="pl-btn" data-b="9"><rect x="${ps ? 390 : 348}" y="${ps ? 86 : 150}" width="14" height="26" rx="7"/></g>
@@ -99,82 +99,141 @@
       <div class="pl-bar-scale"><span>0</span><span>50</span><span>100</span></div>
     </div>`;
 
-  /* ---------- DualSense battery (WebHID) ----------
-     The Gamepad API has no battery field, so the DualSense's own HID input report is read (read-only):
-     USB report 0x01 / Bluetooth report 0x31 carry a status byte — low nibble = level 0–10, high nibble =
-     0 discharging, 1 charging, 2 full, ≥0xA error. Over Bluetooth the pad first sends a short report 0x01
-     without battery; reading feature report 0x05 switches it to the full 0x31 report. */
-  const Bat = (() => {
-    const VID = 0x054c, PIDS = [0x0ce6, 0x0df2];
-    let dev = null, info = null, onChange = null, opening = null, featTried = false, lowWarned = false;
-    const isDS = d => d && d.vendorId === VID && PIDS.includes(d.productId);
-    function parse(e) {
-      const { reportId: id, data } = e;
-      let off = -1, conn = '';
-      if (id === 0x01 && data.byteLength >= 53) { off = 52; conn = 'USB'; }
-      else if (id === 0x31 && data.byteLength >= 54) { off = 53; conn = 'Bluetooth'; }
-      else if (id === 0x01) {   // Bluetooth "simple" report: ask for the full one once
-        if (!featTried) { featTried = true; dev.receiveFeatureReport(0x05).catch(() => {}); }
-        if (!info) set({ conn: 'Bluetooth', pct: null, state: 'wait' });
-        return;
-      }
-      if (off < 0) return;
-      const s = data.getUint8(off), lvl = s & 0x0f, chg = s >> 4;
-      const state = chg === 0 ? 'discharging' : chg === 1 ? 'charging' : chg === 2 ? 'full' : 'error';
-      const pct = state === 'full' ? 100 : state === 'error' ? null : Math.min(100, lvl * 10 + 5);
-      set({ conn, pct, state });
-    }
-    function set(n) {
-      if (info && info.conn === n.conn && info.pct === n.pct && info.state === n.state) return;
-      info = n; if (onChange) onChange(info);
-      if (n.state === 'discharging' && n.pct != null && n.pct <= 15 && !lowWarned) { lowWarned = true; toast(`🔋 DualSense pili azaldı: %${n.pct} — kolu şarja tak`, 'warn', 6000); }
-      if (n.state !== 'discharging') lowWarned = false;
-    }
-    async function open(d) {
-      try { if (!d.opened) await d.open(); } catch (e) { console.warn('DualSense HID', e); return false; }
-      dev = d; featTried = false; info = null; d.addEventListener('inputreport', parse);
-      return true;
-    }
-    return {
-      supported: () => !!navigator.hid,
-      get info() { return info; },
-      get linked() { return !!dev; },
-      watch(fn) { onChange = fn; },
-      /* ask = true only from a click (the HID device picker needs a user gesture) */
-      start(ask) {
-        if (dev || !navigator.hid) return Promise.resolve(!!dev);
-        if (opening) return opening;
-        opening = (async () => {
-          let d = (await navigator.hid.getDevices()).find(isDS);
-          if (!d && ask) { try { d = (await navigator.hid.requestDevice({ filters: PIDS.map(productId => ({ vendorId: VID, productId })) })).find(isDS); } catch {} }
-          return d ? open(d) : false;
-        })().finally(() => { opening = null; });
-        return opening;
-      },
-      stop() {
-        if (!dev) return;
-        dev.removeEventListener('inputreport', parse);
-        dev.close().catch(() => {}); dev = null; info = null;
-      }
-    };
-  })();
-  navigator.hid && navigator.hid.addEventListener('disconnect', e => { if (e.device && e.device.vendorId === 0x054c) { Bat.stop(); if (st) st.sig = ''; } });
-
+  /* ---------- Sony extras (battery, light bar, adaptive triggers, motion, touchpad) — see ds-hid.js ---------- */
+  const sonyFam = k => k && /^DualSense/.test(k.name) ? 'ds' : k && /^DualShock 4/.test(k.name) ? 'ds4' : '';
+  const padName = () => DsHid.fam === 'ds4' ? 'DualShock 4' : 'DualSense';
   function batHTML(i) {
-    if (!Bat.linked) return Bat.supported() ? `<button class="pl-tag pl-batbtn" id="plBatBtn">🔋 Pil bilgisini göster</button>` : '';
-    if (!i || i.state === 'wait') return `<span class="pl-tag">${i && i.conn ? esc(i.conn) + ' · ' : ''}Pil okunuyor…</span>`;
-    if (i.state === 'error') return `<span class="pl-tag off">${esc(i.conn)} · Pil hatası (sıcaklık / şarj)</span>`;
+    if (!DsHid.linked) return DsHid.supported() ? `<button class="pl-tag pl-batbtn" data-hidlink>🔋 Pil bilgisini göster</button>` : '';
+    const conn = DsHid.conn;
+    if (!i || i.state === 'wait') return `<span class="pl-tag">${conn ? esc(conn) + ' · ' : ''}Pil okunuyor…</span>`;
+    if (i.state === 'error') return `<span class="pl-tag off">${esc(conn)} · Pil hatası (sıcaklık / şarj)</span>`;
     const p = i.pct, lvl = p <= 15 ? 'low' : p <= 35 ? 'mid' : 'hi';
     const tail = i.state === 'charging' ? 'Şarj oluyor ⚡' : i.state === 'full' ? 'Dolu' : '';
     const num = /^(tr|az)$/.test(S.lang) ? '%' + p : p + '%';
-    return `<span class="pl-tag pl-bat ${lvl} ${i.state}"><i class="pl-batic"><i style="width:${p}%"></i></i><b>${num}</b>${tail ? `<span>${tail}</span>` : ''}</span><span class="pl-tag">${esc(i.conn)}</span>`;
+    return `<span class="pl-tag pl-bat ${lvl} ${i.state}"><i class="pl-batic"><i style="width:${p}%"></i></i><b>${num}</b>${tail ? `<span>${tail}</span>` : ''}</span><span class="pl-tag">${esc(conn)}</span>`;
   }
-  function renderBat() {
-    const el = st && $('#plBat'); if (!el) return;
-    el.innerHTML = batHTML(Bat.info); hydrate(el);
-    const b = $('#plBatBtn'); if (b) b.onclick = async () => { b.disabled = true; const ok = await Bat.start(true); if (!ok) toast('DualSense pil bilgisine erişilemedi. Kolu çıkarıp tekrar tak ve yeniden dene.', 'warn'); renderBat(); };
+  async function hidLink(btn) {
+    if (btn) btn.disabled = true;
+    const ok = await DsHid.start(true, st && st.sony);
+    if (!ok) toast('Kolun pil ve ışık özelliklerine erişilemedi. Kolu çıkarıp tekrar tak ve yeniden dene.', 'warn');
+    renderSony();
   }
-  Bat.watch(() => renderBat());
+  function renderSony() {
+    if (!st) return;
+    const el = $('#plBat'); if (el) { el.innerHTML = batHTML(DsHid.battery); hydrate(el); }
+    const box = $('#plSony'); if (!box) return;
+    const fam = st.sony, linked = DsHid.linked;
+    box.classList.toggle('hidden', !fam);
+    box.classList.toggle('ds4', fam === 'ds4');
+    box.classList.toggle('linked', linked);
+    const n = $('#plSonyNote');
+    if (n) n.textContent = !DsHid.supported() ? 'Bu özellikler yalnızca Windows sürümünde çalışır.' : linked ? '' : 'Işık, adaptif tetik, hareket sensörü ve dokunmatik yüzey için kolun özel özelliklerini etkinleştir.';
+    $$('[data-hidlink]', st.v).forEach(b => { b.onclick = () => hidLink(b); });
+    syncSonyForm();
+  }
+  DsHid.watch(() => renderSony());
+
+  const SWATCH = ['#93c572', '#ff2d55', '#ff8a00', '#ffd400', '#00e5ff', '#2f6bff', '#a24bff', '#ff4fd8', '#ffffff'];
+  const TMODES = [['off', 'Kapalı'], ['res', 'Direnç'], ['gun', 'Silah'], ['vib', 'Titreşim']];
+  const PRESETS = {
+    spring: { l: { m: 'res', p: 0, s: 3 }, r: { m: 'res', p: 0, s: 3 } },
+    hard: { l: { m: 'res', p: 3, s: 8 }, r: { m: 'res', p: 3, s: 8 } },
+    pistol: { l: { m: 'res', p: 0, s: 2 }, r: { m: 'gun', p: 4, s: 8 } },
+    smg: { l: { m: 'off' }, r: { m: 'vib', p: 2, s: 6, f: 14 } },
+    engine: { l: { m: 'res', p: 1, s: 4 }, r: { m: 'vib', p: 0, s: 3, f: 30 } }
+  };
+  const sonyHTML = () => `<div class="pl-tools pl-sony hidden" id="plSony">
+      <div class="pl-sony-head panel"><b>✨ PlayStation kol özellikleri</b><span class="muted small" id="plSonyNote"></span><button class="btn primary pl-linkbtn" data-hidlink>Etkinleştir</button></div>
+      <div class="panel pl-tool pl-needlink">
+        <h3>💡 Işık çubuğu</h3>
+        <p class="muted small">Kolun ışık rengini seç. Kol kapanıp açılana kadar bu renkte kalır.</p>
+        <div class="pl-swatches">${SWATCH.map(c => `<button class="pl-sw" data-sw="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}<label class="pl-sw pick" data-tip="Özel renk"><input type="color" id="plColor"></label></div>
+        <div class="pl-rbtns"><button class="btn ghost" id="plThemeColor">Tema rengini kullan</button><button class="btn ghost" id="plLightOff">Işığı kapat</button></div>
+        <div class="field row pl-range"><label>Parlaklık</label><input type="range" id="plBri" min="0" max="100" step="5"><output id="plBriV"></output></div>
+        <div class="pl-dsonly">
+          <div class="field row"><label>Oyuncu ışıkları</label><select id="plPlayer"><option value="0">Kapalı</option>${[1, 2, 3, 4, 5].map(i => `<option value="${i}">Oyuncu ${i}</option>`).join('')}</select></div>
+          <div class="field row"><label>Mikrofon ışığı</label><label class="switch"><input type="checkbox" id="plMic"><i></i></label></div>
+        </div>
+      </div>
+      <div class="panel pl-tool pl-needlink pl-dsonly">
+        <h3>🎚️ Adaptif tetikler</h3>
+        <p class="muted small">L2 ve R2’ye direnç, silah tetiği hissi ya da titreşim ver. Değiştirdikten sonra tetiğe basarak hemen dene.</p>
+        <div class="pl-rbtns pl-presets">
+          <button class="btn ghost" data-tp-preset="spring">Yay</button><button class="btn ghost" data-tp-preset="hard">Sert fren</button>
+          <button class="btn ghost" data-tp-preset="pistol">Tabanca</button><button class="btn ghost" data-tp-preset="smg">Makineli</button>
+          <button class="btn ghost" data-tp-preset="engine">Motor</button><button class="btn ghost" data-tp-preset="off">Sıfırla</button>
+        </div>
+        ${['l', 'r'].map(s => `<div class="pl-trigset" data-ts="${s}">
+          <div class="pl-ts-head"><b>${s === 'l' ? 'L2' : 'R2'}</b><div class="pl-seg">${TMODES.map(([m, l]) => `<button data-tm="${m}">${l}</button>`).join('')}</div></div>
+          <div class="field row pl-range" data-need="p"><label>Başlangıç</label><input type="range" data-tk="p" min="0" max="9"><output></output></div>
+          <div class="field row pl-range" data-need="s"><label>Güç</label><input type="range" data-tk="s" min="1" max="8"><output></output></div>
+          <div class="field row pl-range" data-need="f"><label>Frekans</label><input type="range" data-tk="f" min="2" max="40"><output></output></div>
+        </div>`).join('')}
+      </div>
+      <div class="panel pl-tool pl-needlink">
+        <h3>🧭 Hareket sensörü</h3>
+        <p class="muted small">Kolu eğ ve döndür: ekrandaki kol da aynı şekilde eğilir.</p>
+        <div class="pl-tilt"><div class="pl-tilt-pad" id="plTilt">${icon('pad', 70)}</div></div>
+        <div class="pl-motion">${[['gx', 'Jiroskop X'], ['gy', 'Jiroskop Y'], ['gz', 'Jiroskop Z'], ['ax', 'İvme X'], ['ay', 'İvme Y'], ['az', 'İvme Z']].map(([k, l]) => `<div><small>${l}</small><span class="pl-axbar"><i data-mo="${k}"></i></span><b data-mov="${k}">0</b></div>`).join('')}</div>
+        <p class="muted small" id="plTouchInfo">Dokunmatik yüzey: dokunma yok</p>
+      </div>
+    </div>`;
+
+  function syncSonyForm() {
+    if (!st || !$('#plSony')) return;
+    const o = DsHid.cfg();
+    $$('.pl-sw[data-sw]', st.v).forEach(b => b.classList.toggle('on', b.dataset.sw.toLowerCase() === String(o.color).toLowerCase() && o.bri > 0));
+    const c = $('#plColor'); if (c) c.value = o.color;
+    const bri = $('#plBri'); if (bri) { bri.value = o.bri; $('#plBriV').textContent = o.bri + '%'; }
+    const pl = $('#plPlayer'); if (pl) pl.value = String(o.player);
+    const mic = $('#plMic'); if (mic) mic.checked = !!o.mic;
+    ['l', 'r'].forEach(s => {
+      const t = o.trig[s], box = $(`[data-ts="${s}"]`); if (!box) return;
+      $$('[data-tm]', box).forEach(b => b.classList.toggle('on', b.dataset.tm === t.m));
+      $$('[data-tk]', box).forEach(r => { r.value = t[r.dataset.tk]; r.nextElementSibling.textContent = r.dataset.tk === 'f' ? t.f + ' Hz' : r.value; });
+      $$('[data-need]', box).forEach(row => row.classList.toggle('hidden', t.m === 'off' || (row.dataset.need === 'f' && t.m !== 'vib')));
+    });
+  }
+  function bindSony() {
+    const accent = () => { const v = getComputedStyle(document.body).getPropertyValue('--accent').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#93c572'; };
+    $$('.pl-sw[data-sw]', st.v).forEach(b => b.onclick = () => { DsHid.set({ color: b.dataset.sw, bri: DsHid.cfg().bri || 100 }); syncSonyForm(); });
+    $('#plColor').oninput = e => { DsHid.set({ color: e.target.value, bri: DsHid.cfg().bri || 100 }); syncSonyForm(); };
+    $('#plThemeColor').onclick = () => { DsHid.set({ color: accent(), bri: DsHid.cfg().bri || 100 }); syncSonyForm(); };
+    $('#plLightOff').onclick = () => { DsHid.set({ bri: 0 }); syncSonyForm(); };
+    $('#plBri').oninput = e => { DsHid.set({ bri: +e.target.value }); syncSonyForm(); };
+    $('#plPlayer').onchange = e => DsHid.set({ player: +e.target.value });
+    $('#plMic').onchange = e => DsHid.set({ mic: e.target.checked });
+    $$('[data-tp-preset]', st.v).forEach(b => b.onclick = () => {
+      const p = b.dataset.tpPreset;
+      DsHid.set({ trig: p === 'off' ? { l: { m: 'off' }, r: { m: 'off' } } : PRESETS[p] }); syncSonyForm();
+    });
+    $$('[data-ts]', st.v).forEach(box => {
+      const s = box.dataset.ts;
+      $$('[data-tm]', box).forEach(b => b.onclick = () => { DsHid.set({ trig: { [s]: { m: b.dataset.tm } } }); syncSonyForm(); });
+      $$('[data-tk]', box).forEach(r => r.oninput = () => { DsHid.set({ trig: { [s]: { [r.dataset.tk]: +r.value } } }); syncSonyForm(); });
+    });
+  }
+  /* per-frame: motion + touch (values come in at the pad's own report rate, drawn at 60 FPS) */
+  const tilt = { p: 0, r: 0 };
+  function sonyFrame() {
+    if (!DsHid.linked || !DsHid.motion.t) return;
+    const m = DsHid.motion;
+    for (const k of ['gx', 'gy', 'gz']) { const dps = m[k] / 16; put(q(`[data-mo="${k}"]`), '--p', (50 + Math.max(-50, Math.min(50, dps / 10))).toFixed(1) + '%'); put(q(`[data-mov="${k}"]`), 'text', Math.round(dps) + '°/s'); }
+    for (const k of ['ax', 'ay', 'az']) { const g = m[k] / 8192; put(q(`[data-mo="${k}"]`), '--p', (50 + Math.max(-50, Math.min(50, g * 25))).toFixed(1) + '%'); put(q(`[data-mov="${k}"]`), 'text', g.toFixed(2) + ' g'); }
+    const pitch = Math.atan2(m.az, Math.hypot(m.ax, m.ay)) * 180 / Math.PI, roll = Math.atan2(m.ax, m.ay) * 180 / Math.PI;
+    tilt.p += (pitch - tilt.p) * 0.25; tilt.r += (roll - tilt.r) * 0.25;
+    put($('#plTilt'), '--rx', tilt.p.toFixed(1) + 'deg'); put($('#plTilt'), '--rz', (-tilt.r).toFixed(1) + 'deg');
+    const H = DsHid.fam === 'ds4' ? 942 : 1080;
+    let fingers = 0;
+    DsHid.touch.forEach((t, i) => {
+      const dot = q(`[data-touch="${i}"]`); if (!dot) return;
+      if (t.on) fingers++;
+      put(dot, 'class', 'pl-touch' + (t.on ? ' on' : ''));
+      if (t.on) { put(dot, 'cx', (222 + Math.min(1, t.x / 1920) * 156).toFixed(1)); put(dot, 'cy', (78 + Math.min(1, t.y / H) * 92).toFixed(1)); }
+    });
+    const t0 = DsHid.touch[0];
+    put($('#plTouchInfo'), 'text', fingers ? `Dokunmatik yüzey: ${fingers} parmak · X ${t0.on ? t0.x : '—'} · Y ${t0.on ? t0.y : '—'}` : 'Dokunmatik yüzey: dokunma yok');
+  }
 
   let st = null;   // live state of the open tab
 
@@ -208,7 +267,7 @@
           </div>
           <div class="panel pl-tool">
             <h3>🎯 Ölü bölge kalibrasyonu</h3>
-            <p class="muted small">Çubuk bırakıldığında kendi kendine hareket ediyorsa ölü bölgeyi biraz büyüt. Kizuna menülerinde de bu değer kullanılır.</p>
+            <p class="muted small">Çubuk bırakıldığında kendi kendine hareket ediyorsa ölü bölgeyi biraz büyüt. Bu değer Kizuna menülerinde ve oyunu başlatırken Kizuna’nın kurduğu emülatörlerde de kullanılır.</p>
             <div class="field row pl-range"><label>Ölü bölge</label><input type="range" id="plDz" min="0" max="40" step="1" value="${Math.round(dz * 100)}"><output id="plDzV">${Math.round(dz * 100)}%</output></div>
             <div class="pl-rbtns"><button class="btn primary" id="plCal">Otomatik kalibre et</button><button class="btn ghost" id="plDzReset">Varsayılan (10%)</button></div>
             <p class="muted small" id="plCalNote"></p>
@@ -220,16 +279,17 @@
             <div class="pl-raw ax" id="plRawA"></div>
           </div>
         </div>
+        ${sonyHTML()}
         <p class="pl-hint"><span class="pl-hold" id="plHold"><i></i></span><span>Bu sayfada kolun tuşları yalnızca test içindir.</span> <span>Çıkmak için bu tuşu 1 saniye basılı tut:</span> <b id="plHoldKey">Ⓑ</b></p>`;
 
     if (st) stop();
     st = { v, idx: -1, sig: '', prevB: [], dz, trail: { l: [], r: [] }, holdAt: 0, cal: null, log: [], cache: new Map() };
     st.btnEls = null;
-    bindTools();
+    bindTools(); bindSony();
     st.raf = requestAnimationFrame(loop);
   };
 
-  function stop() { Bat.stop(); if (st) { cancelAnimationFrame(st.raf); try { const p = activePad(); if (p && p.vibrationActuator) p.vibrationActuator.reset && p.vibrationActuator.reset(); } catch {} } st = null; }
+  function stop() { DsHid.stop(); if (st) { cancelAnimationFrame(st.raf); try { const p = activePad(); if (p && p.vibrationActuator) p.vibrationActuator.reset && p.vibrationActuator.reset(); } catch {} } st = null; }
   function activePad() {
     const pads = listPads(); if (!pads.length) return null;
     return pads.find(p => p.index === st.idx) || pads[0];
@@ -255,12 +315,14 @@
       b.className = 'pl-badge wait';
       b.innerHTML = `<i class="pl-dot"></i><div><b>Kontrolcü bekleniyor</b><small>Herhangi bir tuşa basın</small></div>`;
       $('#plInfo').textContent = '—'; $('#plRawB').innerHTML = ''; $('#plRawA').innerHTML = '';
+      st.sony = '';
     } else {
       const vib = !!(pad.vibrationActuator);
       b.className = 'pl-badge ok ' + k.fam;
       b.innerHTML = `<i class="pl-dot"></i><div><b>${esc(k.name)}</b><small>Bağlı · Kontrolcü #${pad.index + 1} · ${pad.mapping === 'standard' ? 'Standart eşleşme' : 'Özel eşleşme'}</small></div>
-        <span class="pl-tag">${pad.buttons.length} tuş</span><span class="pl-tag">${pad.axes.length} eksen</span><span class="pl-tag ${vib ? '' : 'off'}">${vib ? 'Titreşim ✓' : 'Titreşim yok'}</span>${/^DualSense/.test(k.name) ? '<span class="pl-batwrap" id="plBat"></span>' : ''}`;
-      if (/^DualSense/.test(k.name)) { renderBat(); Bat.start(false).then(renderBat); } else Bat.stop();
+        <span class="pl-tag">${pad.buttons.length} tuş</span><span class="pl-tag">${pad.axes.length} eksen</span><span class="pl-tag ${vib ? '' : 'off'}">${vib ? 'Titreşim ✓' : 'Titreşim yok'}</span>${sonyFam(k) ? '<span class="pl-batwrap" id="plBat"></span>' : ''}`;
+      st.sony = sonyFam(k);
+      if (st.sony) { if (DsHid.linked && DsHid.fam !== st.sony) DsHid.stop(); DsHid.start(false, st.sony).then(renderSony); } else DsHid.stop();
       $('#plInfo').innerHTML = `<code>${esc(pad.id)}</code>`;
       $('#plRawB').innerHTML = pad.buttons.map((_, i) => `<span data-rb="${i}" title="${esc(st.names[i] || 'Tuş ' + i)}">${i}</span>`).join('');
       $('#plRawA').innerHTML = pad.axes.map((_, i) => `<div><small>Eksen ${i}</small><span class="pl-axbar"><i data-ra="${i}"></i></span><b data-rav="${i}">0.00</b></div>`).join('');
@@ -270,7 +332,7 @@
     const pads = listPads();
     $('#plPads').innerHTML = pads.length > 1 ? pads.map(p => `<button class="pl-padsel ${p.index === (pad && pad.index) ? 'on' : ''}" data-pidx="${p.index}">#${p.index + 1} ${esc(kind(p).name)}</button>`).join('') : '';
     $$('[data-pidx]', st.v).forEach(x => x.onclick = () => { st.idx = +x.dataset.pidx; st.sig = ''; });
-    applyDz();
+    applyDz(); renderSony();
     hydrate(st.v);
   }
 
@@ -330,6 +392,7 @@
       put(q(`[data-rav="${i}"]`), 'text', A[i].toFixed(2));
     }
     calibrate(now, A);
+    sonyFrame();
 
     /* hold Ⓑ / ○ for 1 s to leave the tab */
     const hold = $('#plHold');
@@ -361,7 +424,7 @@
     $('#plCalNote').textContent = `✓ Kalibre edildi — kayma: ${(c.max * 100).toFixed(1)}%, ölü bölge: ${Math.round(st.dz * 100)}%`;
     AudioEngine.notify && AudioEngine.notify();
   }
-  function setDz(d) { st.dz = d; S.padDeadzone = d; save(); const r = $('#plDz'); if (r) r.value = Math.round(d * 100); applyDz(); }
+  function setDz(d) { st.dz = d; S.padDeadzone = d; S.padDzSet = true; save(); const r = $('#plDz'); if (r) r.value = Math.round(d * 100); applyDz(); }
 
   function rumble(kindName) {
     const p = activePad(), act = p && p.vibrationActuator; if (!act) return;
