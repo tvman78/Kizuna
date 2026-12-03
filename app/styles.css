@@ -769,7 +769,7 @@ body[data-era="far"] input, body[data-era="far"] select, body[data-era="far"] te
 .pad-help kbd { min-width: 96px; text-align: center; }
 .ban-next { color: #ffb3bb; font-size: .95em; }
 
-/* ---------- Theme: Kara Yağmur (noir, rain & lightning — Max Payne-inspired mood, original art) ---------- */
+/* ---------- Theme: Dark Rain (noir, rain & lightning — Max Payne-inspired mood, original art) ---------- */
 body[data-theme="noir"] { --bg: #05070a; --panel: rgba(10, 14, 20, .72); --panel-solid: #0b0f15; --line: rgba(201, 212, 224, .14); --accent: #c9d4e0; --accent2: #d8b46a; --ink: #05070a; --text: #e6ecf2; --muted: #8b97a6; --display: 'Special Elite', 'Cinzel', serif; }
 body[data-theme="noir"] #bgLayer { background: #05070a; }
 body[data-theme="noir"] #bgLayer::before { content: none; }
@@ -787,7 +787,7 @@ body[data-theme="noir"] .gcard, body[data-theme="noir"] .card { box-shadow: 0 10
 @keyframes boltFlash { 0% { opacity: 0; } 5% { opacity: 1; } 22% { opacity: .2; } 30% { opacity: .9; } 100% { opacity: 0; } }
 .tt-noir .tt-sw { background: linear-gradient(180deg, #0b1220, #05070a); } .tt-noir .tt-sw i { opacity: .7; }
 
-/* ---------- Theme: Vahşi Saldırı (tactical, Wild Assault-inspired mood, original art) ---------- */
+/* ---------- Theme: Wild Assault (tactical, Wild Assault-inspired mood, original art) ---------- */
 body[data-theme="wild"] { --bg: #120c06; --panel: rgba(28, 18, 8, .74); --panel-solid: #1c1208; --line: rgba(255, 122, 26, .25); --accent: #ff7a1a; --accent2: #ffd23f; --ink: #1a0d02; --text: #fff4e8; --muted: #c9a789; --display: 'Black Ops One', 'Russo One', sans-serif; }
 body[data-theme="wild"] #bgLayer { background: #120c06; }
 body[data-theme="wild"] #bgLayer::before { content: none; }

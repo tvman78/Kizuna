@@ -1,4 +1,4 @@
-/* ======================= CONTROLLER LAB (Kontrolcü sekmesi) =======================
+/* ======================= CONTROLLER LAB (Controller tab) =======================
    DSX-style live controller test: auto-detects any gamepad (DualSense, DualShock 4, Xbox, generic PC),
    lights up every button on a vector controller, tracks both sticks with a deadzone view, shows L2/R2
    pressure 0–100 %, runs rumble tests and calibrates the stick deadzone. One requestAnimationFrame loop

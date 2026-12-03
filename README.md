@@ -19,6 +19,7 @@ Latest release: **[Releases](https://github.com/tvman78/Kizuna/releases/latest)*
 - 339-game PS1–PS5 catalog with cover art
 - Windows: one-click install of the official emulators (DuckStation, PCSX2, RPCS3, shadPS4) inside the app
 - Phones: PS1 games run inside the app with PlayStation-style touch controls (EmulatorJS)
+- Controller tab: live button / stick / trigger test, rumble, deadzone calibration; DualSense & DualShock 4 battery, light bar, adaptive triggers, motion sensor and touchpad
 - Kizuna AI, powered by Claude
 - Themes, year-based UI, original music, offline voice commands, controller navigation, 13 languages
 
@@ -31,7 +32,7 @@ Kizuna does not distribute game files; players use their own copies.
 
 ## Developer notes
 
-- `Baslat.bat` — opens the app in development mode
-- `Kurulum-Exe-Olustur.bat` — builds a local Windows installer (does not publish)
-- `Guncelleme-Yayinla.bat` — bumps the version, publishes to GitHub; Android and iPhone builds are then made by GitHub Actions (`.github/workflows/mobile.yml`)
+- `Start.bat` — opens the app in development mode
+- `Build-Installer.bat` — builds a local Windows installer (does not publish)
+- `Publish-Update.bat` — bumps the version, publishes to GitHub; Android and iPhone builds are then made by GitHub Actions (`.github/workflows/mobile.yml`)
 - `mobile/` — Capacitor project for Android / iOS (`node scripts/prepare.js` builds `mobile/www` from `app/`)

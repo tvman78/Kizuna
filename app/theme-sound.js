@@ -158,7 +158,7 @@ const ThemeSound = (() => {
       every(() => { const pan = R(-.7, .7); for (const f of [98, 147.5]) note({ f, type: 'sawtooth', dur: 3, vol: .05, a: .22, lp: 560, pan }); }, 26, 52);
       every(() => burst({ buf: 'pink', type: 'bandpass', f: R(600, 1300), q: .8, dur: R(.8, 1.7), vol: R(.05, .1), a: .25, pan: R(-.8, .8) }), 2.6, 6);
     },
-    /* ---------- Kara Yağmur: rain over a night city ---------- */
+    /* ---------- Dark Rain (noir): rain over a night city ---------- */
     noir({ ctx, bed, lfo, every, note, burst, police }) {
       const rain = bed({ buf: 'rain', type: 'highpass', f: 420, gain: .38, type2: 'lowpass', f2: 10500 }); lfo(rain.g.gain, .07, .08);
       const hiss = bed({ buf: 'white', type: 'highpass', f: 5600, gain: .022 }); lfo(hiss.g.gain, .11, .009);
@@ -183,7 +183,7 @@ const ThemeSound = (() => {
       every(() => { siren(); if (Math.random() < .4) siren(R(1.1, 2.6), R(.91, .96)); }, 18, 36, 6);
       every(() => { let t = ctx.currentTime; const p = R(-.7, .7), f = R(1800, 3400); for (let k = 0; k < Math.round(R(2, 5)); k++) { note({ f: f * R(.95, 1.05), f2: f * .55, t, dur: .07, vol: .02, a: .002, pan: p }); t += R(.14, .44); } }, 2.4, 6.5);
     },
-    /* ---------- Vahşi Saldırı: wind across the wild desert ---------- */
+    /* ---------- Wild Assault: wind across the wild desert ---------- */
     wild({ ctx, bed, lfo, every, note, burst }) {
       const wind = bed({ buf: 'pink', type: 'bandpass', f: 460, q: 1.5, gain: .42 }); lfo(wind.fl.frequency, .071, 210); lfo(wind.g.gain, .11, .17);
       const howl = bed({ buf: 'pink', type: 'bandpass', f: 960, q: 9, gain: .34, pan: .25 }); lfo(howl.fl.frequency, .053, 330); lfo(howl.g.gain, .083, .2);

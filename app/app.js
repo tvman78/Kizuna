@@ -1066,7 +1066,7 @@ function typedCommand() {
   const run = () => { const v = $('#cmdIn').value; closeModal(); handleCommand(v); };
   $('#cmdGo').onclick = run; $('#cmdIn').onkeydown = e => { if (e.key === 'Enter') run(); }; $('#cmdIn').focus();
 }
-/* "iki bin yetmiş yedi" / "nineteen eighty five" → 2077 / 1985 */
+/* Spoken years in Turkish ("two thousand seventy-seven") or English ("nineteen eighty five") → 2077 / 1985 */
 function wordsToYear(t) {
   const TR = { sifir: 0, bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, yirmi: 20, otuz: 30, kirk: 40, elli: 50, altmis: 60, yetmis: 70, seksen: 80, doksan: 90 };
   let total = 0, cur = 0, any = false;
@@ -1442,7 +1442,7 @@ VIEWS.profile = v => {
   const ac = $('#pfAvCrop'); if (ac) ac.onclick = () => recrop('avatar');
   const bc = $('#pfBnCrop'); if (bc) bc.onclick = () => recrop('banner');
 };
-/* Crop panel: drag to move, wheel / slider to zoom. Left: "Eski haline döndür" (reset), right: "Kaydet". */
+/* Crop panel: drag to move, wheel / slider to zoom. Left: reset button, right: save button. */
 function cropModal(kind, url, type, start, onSave, onClose) {
   const isAv = kind === 'avatar';
   const init = { x: 50, y: 50, z: 1 }, prev = start ? { ...start } : { ...init };

@@ -333,7 +333,7 @@ const I18n = (() => {
       const m = n.match(re);
       if (m) { let r = out; idx.forEach((ix, j) => { const v = m[j + 1]; r = r.replace('{' + ix + '}', dict.has(v) ? dict.get(v) : (tr(v, depth + 1) ?? v)); }); return r; }
     }
-    if (depth < 2) { // "🔊 Sesler", "Müzik ayarları ›", "Sesler:" → translate the words, keep emoji / arrows / punctuation
+    if (depth < 2) { // labels like "🔊 Sounds", "Music settings ›", "Sounds:" → translate the words, keep emoji / arrows / punctuation
       const m = n.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N})]*)$/u);
       if (m && (m[1] || m[3]) && m[2]) { const t = tr(m[2], depth + 1); if (t !== null) return m[1] + t + m[3]; }
     }

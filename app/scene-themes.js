@@ -162,7 +162,7 @@ function kzDrawFoam(g, W, H, t) {
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
-/* Vahşi Saldırı: helicopters patrol the sky, flying one way, turning off-screen and coming back */
+/* Wild Assault theme: helicopters patrol the sky, flying one way, turning off-screen and coming back */
 function kzHeliSprite() {
   return kzSprite(170, 70, 2.6, x => {
     x.translate(56, 42); x.fillStyle = '#26130d'; x.strokeStyle = '#26130d';
@@ -371,7 +371,7 @@ function paintHawaiiScene(cv, stage = {}) {
   return anim;
 }
 
-/* ======================= KARA YAĞMUR — rainy noir street at night ======================= */
+/* ======================= DARK RAIN (noir theme) — rainy noir street at night ======================= */
 function paintNoirScene(cv, stage = {}) {
   const skyCv = stage.sky || kzLayer(cv), anim = { clouds: [], cars: [] };
   const { c, rnd, R, grad, radial, rect, line, dots, poly, ell, mirror, v } = kzTools(cv, 9182);
@@ -526,7 +526,7 @@ function paintNoirScene(cv, stage = {}) {
   return anim;
 }
 
-/* ======================= VAHŞİ SALDIRI — desert outpost at dusk ======================= */
+/* ======================= WILD ASSAULT — desert outpost at dusk ======================= */
 function paintWildScene(cv) {
   const anim = { helis: [
     { img: kzHeliSprite(), y: 174, k: 1.05, time: 21, phase: .22 },
