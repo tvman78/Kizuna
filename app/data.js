@@ -1,32 +1,11 @@
 'use strict';
 /* Kizuna — static data | Made by: Tv Man & FKOAC */
 
-/* ---------- LOGO: letter K + katana inside a diamond (black & pistachio green) ---------- */
-function logoSVG(size = 120, u = 'a') {
-  return `<svg class="kz-logo" width="${size}" height="${size}" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kizuna">
-  <defs>
-    <linearGradient id="bl${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#d4ddd8"/><stop offset="1" stop-color="#6c7771"/></linearGradient>
-    <linearGradient id="pg${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cdeeaa"/><stop offset=".5" stop-color="#93C572"/><stop offset="1" stop-color="#5a8a40"/></linearGradient>
-    <filter id="gl${u}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  <polygon points="100,4 196,100 100,196 4,100" fill="#000" stroke="url(#pg${u})" stroke-width="5"/>
-  <polygon points="100,17 183,100 100,183 17,100" fill="none" stroke="#93C572" stroke-opacity=".35" stroke-width="1.5"/>
-  <path d="M100 4l8 8-8 8-8-8zM196 100l-8 8-8-8 8-8zM100 196l-8-8 8-8 8 8zM4 100l8-8 8 8-8 8z" fill="#93C572"/>
-  <g filter="url(#gl${u})">
-    <path d="M70 95.5 Q132 86 187 92.5 Q183 97 176 98.5 Q128 100.5 70 104.5Z" fill="url(#bl${u})"/>
-    <path d="M76 101 Q128 97 178 95.6" stroke="#93C572" stroke-width="1.1" fill="none" opacity=".85"/>
-  </g>
-  <rect x="63" y="96" width="7" height="8" fill="#93C572"/>
-  <ellipse cx="60" cy="100" rx="4.2" ry="13" fill="#0b0b0b" stroke="url(#pg${u})" stroke-width="2.6"/>
-  <rect x="22" y="95.5" width="35" height="9" rx="2" fill="#0b0b0b" stroke="#93C572" stroke-width="1.5"/>
-  <path d="M24 96l5 8 5-8 5 8 5-8 5 8 5-8" stroke="#93C572" stroke-width="1.2" fill="none"/>
-  <circle cx="19.5" cy="100" r="4" fill="#93C572"/>
-  <rect x="76" y="48" width="22" height="104" fill="url(#pg${u})" stroke="#000" stroke-width="2"/>
-  <rect x="84" y="57" width="6" height="86" fill="#000"/>
-  <polygon points="98,90 140,46 168,46 118,98 98,98" fill="#000" stroke="url(#pg${u})" stroke-width="3.5" stroke-linejoin="round"/>
-  <polygon points="98,102 118,102 170,154 142,154 98,111" fill="#000" stroke="url(#pg${u})" stroke-width="3.5" stroke-linejoin="round"/>
-  <path d="M146 50h14M150 150h12" stroke="#93C572" stroke-width="2" opacity=".7"/>
-</svg>`;
+/* ---------- LOGO: the 3D app icon's emblem (emerald metal diamond, angular K, chrome katana) ----------
+   A pre-rendered transparent PNG: the artwork uses lighting and texture filters that would be too heavy to
+   draw live in every chat avatar. The name is kept so every caller stays the same; `u` is no longer needed. */
+function logoSVG(size = 120, u = 'a') { // eslint-disable-line no-unused-vars
+  return `<img class="kz-logo" src="logo.png" width="${size}" height="${size}" alt="Kizuna" draggable="false" decoding="async">`;
 }
 
 /* ---------- CONSOLES (official, open-source emulators) ---------- */
@@ -329,6 +308,12 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
+  {
+    v: '1.0.30', date: '2026-12-06', title: 'Uygulama içinde yeni logo',
+    items: [
+      ['💎', 'Yeni logo her yerde', 'Açılış ekranı, sol menü, kurulum sihirbazı, Kizuna AI ve güncelleme pencerelerindeki logo da yeni 3D ikon tasarımına geçti.']
+    ]
+  },
   {
     v: '1.0.29', date: '2026-12-06', title: 'Yeni 3D uygulama ikonu',
     items: [

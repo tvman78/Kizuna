@@ -1,6 +1,6 @@
 # Builds the Kizuna phone apps on GitHub's machines and attaches them to the release:
-#   Android â†’ Kizuna-Android-<version>.apk   (signed with the Kizuna key if the secrets exist)
-#   iOS     â†’ Kizuna-iOS-<version>.ipa       (unsigned â€” install with AltStore / Sideloadly)
+#   Android -> Kizuna-Android-<version>.apk   (signed with the Kizuna key if the secrets exist)
+#   iOS     -> Kizuna-iOS-<version>.ipa       (unsigned - install with AltStore / Sideloadly)
 name: Mobile apps
 on:
   release:
