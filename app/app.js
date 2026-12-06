@@ -439,7 +439,7 @@ function setAppIcon() {
   if (!api) return;
   const img = new Image();
   img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(img, 0, 0, 512, 512); api.setIcon(c.toDataURL('image/png')); };
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSVG(512, 'ico'));
+  img.src = 'icon.png'; // the 3D app icon (same artwork as the installer icon)
 }
 function showScreen(id) {
   ['intro', 'onboard', 'wizard', 'ban'].forEach(s => $('#' + s).classList.toggle('hidden', s !== id));

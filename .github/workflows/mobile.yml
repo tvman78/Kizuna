@@ -35,8 +35,8 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<application android:usesCleartextTraffic="true"#' $M
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/></manifest>#' $M
-          mkdir -p assets && cp ../build/icon.png assets/icon.png
-          npx --yes @capacitor/assets@4.0.0 generate --android --iconBackgroundColor '#000000' --splashBackgroundColor '#000000' || echo "icon generation skipped"
+          mkdir -p assets && cp ../build/icon-mobile.png assets/icon.png
+          npx --yes @capacitor/assets@4.0.0 generate --android --iconBackgroundColor '#070A0E' --splashBackgroundColor '#000000' || echo "icon generation skipped"
           npx cap sync android
       - name: Build APK
         working-directory: mobile/android
@@ -92,8 +92,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" $P || true
           /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(node -p "require('./package.json').version")" $P || true
-          mkdir -p assets && cp ../build/icon.png assets/icon.png
-          npx --yes @capacitor/assets@4.0.0 generate --ios --iconBackgroundColor '#000000' --splashBackgroundColor '#000000' || echo "icon generation skipped"
+          mkdir -p assets && cp ../build/icon-mobile.png assets/icon.png
+          npx --yes @capacitor/assets@4.0.0 generate --ios --iconBackgroundColor '#070A0E' --splashBackgroundColor '#000000' || echo "icon generation skipped"
           npx cap sync ios
       - name: Build unsigned IPA
         working-directory: mobile/ios/App

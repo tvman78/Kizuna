@@ -330,6 +330,12 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.29', date: '2026-12-06', title: 'Yeni 3D uygulama ikonu',
+    items: [
+      ['💎', 'Yeni ikon', 'Kizuna’nın masaüstü, görev çubuğu ve telefon ikonu yenilendi: zümrüt yeşili metal baklava, köşeli K ve içinden geçen krom katana.']
+    ]
+  },
+  {
     v: '1.0.28', date: '2026-12-06', title: 'Oyun modu, PS2 kolu ve yerel yapay zekâ',
     items: [
       ['🎮', 'Emülatörlerde otomatik tuş ataması', 'PS1 ve PS2 oyunları artık ilk açılışta klavye ve kontrolcüyle oynanır: Kizuna tuşları emülatöre kendisi atar. Senin yaptığın atamalara dokunulmaz.'],
