@@ -192,6 +192,21 @@ function biosFiles(dir, size, depth = 2) {
   }
   return out;
 }
+/* The user's own BIOS dump somewhere common (Downloads, Desktop, Documents, the game folder, other emulators):
+   exact size and a BIOS-like name, so random files are never picked */
+let gameFolderHint = '';
+function findUserBios(id, size) {
+  const name = id === 'ps1' ? /scph|psx|ps1|bios|playstation/i : /scph|ps2|bios|playstation/i;
+  const home = app.getPath('home');
+  const roots = [gameFolderHint, app.getPath('downloads'), app.getPath('desktop'), app.getPath('documents'),
+    path.join(home, 'Documents', 'PCSX2', 'bios'), path.join(app.getPath('appData'), 'PCSX2', 'bios'),
+    path.join(home, 'Documents', 'DuckStation', 'bios'), process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'DuckStation', 'bios') : ''].filter(Boolean);
+  for (const r of roots) {
+    const hit = biosFiles(r, size, 2).find(f => name.test(path.basename(f)) && !/\.(iso|cue|chd|pbp|zip|7z|exe)$/i.test(f));
+    if (hit) return hit;
+  }
+  return null;
+}
 /* Finds a BIOS of the right size; unpacks zip/7z archives and moves it to the top of the bios folder */
 async function ensureBios(id, base) {
   const dir = path.join(base, 'bios'), size = BIOS_SIZE[id];
@@ -202,6 +217,10 @@ async function ensureBios(id, base) {
       if (/\.(zip|7z)$/i.test(f)) { try { await extract(path.join(dir, f), dir); } catch {} }
     }
     found = biosFiles(dir, size);
+  }
+  if (!found.length) {  // not in the emulator yet: look for the user's own BIOS dump in the usual places and copy it in
+    const own = findUserBios(id, size);
+    if (own) { try { fs.copyFileSync(own, path.join(dir, path.basename(own))); found = [path.join(dir, path.basename(own))]; } catch {} }
   }
   if (!found.length) return null;
   const top = found.find(f => path.dirname(f) === dir);
@@ -245,25 +264,93 @@ function rewriteLines(file, fn) {
   const out = txt.split(/\r?\n/).map(l => fn(l, ctx)).join(eol);
   if (out !== txt) fs.writeFileSync(file, out);
 }
+/* dz: one value for both sticks, or { l, r } per stick (the Controller tab measures each stick separately).
+   DuckStation and PCSX2 have one deadzone per pad → the larger one is used there. */
 function applyDeadzone(id, base, dz) {
-  if (!(dz >= 0 && dz <= 0.5)) return;
+  const ok = v => typeof v === 'number' && v >= 0 && v <= 0.5;
+  const L = typeof dz === 'number' ? dz : dz && dz.l, R = typeof dz === 'number' ? dz : dz && dz.r;
+  if (!ok(L) || !ok(R)) return;
+  const both = Math.max(L, R);
   try {
-    if (id === 'ps1') patchIniIf(path.join(base, 'settings.ini'), ['Pad1', 'Pad2'], { AnalogDeadzone: dz.toFixed(2) });       // DuckStation 0–1
-    else if (id === 'ps2') patchIniIf(path.join(base, 'inis', 'PCSX2.ini'), ['Pad1', 'Pad2'], { Deadzone: dz.toFixed(2) });    // PCSX2 0–1
+    if (id === 'ps1') patchIniIf(path.join(base, 'settings.ini'), ['Pad1', 'Pad2'], { AnalogDeadzone: both.toFixed(2) });       // DuckStation 0–1
+    else if (id === 'ps2') patchIniIf(path.join(base, 'inis', 'PCSX2.ini'), ['Pad1', 'Pad2'], { Deadzone: both.toFixed(2) });    // PCSX2 0–1
     else if (id === 'ps3') {   // RPCS3: per handler — XInput / SDL use 0–32767, DualSense / DualShock use 0–255
       for (const f of filesIn(path.join(base, 'config', 'input_configs'), /\.yml$/i)) rewriteLines(f, (l, c) => {
         const h = l.match(/^\s*Handler:\s*"?([^"]+?)"?\s*$/); if (h) c.h = h[1];
         const m = l.match(/^(\s*)(Left|Right) Stick Deadzone:\s*\d+\s*$/);
         if (!m || !c.h) return l;
         const max = /^(XInput|SDL)$/i.test(c.h) ? 32767 : /^(DualSense|DualShock 4|DualShock 3)$/i.test(c.h) ? 255 : 0;
-        return max ? `${m[1]}${m[2]} Stick Deadzone: ${Math.round(dz * max)}` : l;
+        return max ? `${m[1]}${m[2]} Stick Deadzone: ${Math.round((m[2] === 'Left' ? L : R) * max)}` : l;
       });
     } else if (id === 'ps4') { // shadPS4: "analog_deadzone = leftjoystick, inner, outer" (0–127)
       for (const f of filesIn(path.join(base, 'user', 'input_config'), /\.ini$/i, 0)) rewriteLines(f, l => {
-        const m = l.match(/^(\s*analog_deadzone\s*=\s*(?:left|right)joystick\s*,\s*)\d+(\s*,\s*\d+\s*)$/);
-        return m ? `${m[1]}${Math.round(dz * 127)}${m[2]}` : l;
+        const m = l.match(/^(\s*analog_deadzone\s*=\s*(left|right)joystick\s*,\s*)\d+(\s*,\s*\d+\s*)$/);
+        return m ? `${m[1]}${Math.round((m[2] === 'left' ? L : R) * 127)}${m[3]}` : l;
       });
     }
+  } catch {}
+}
+/* Default controls for DuckStation (PS1) and PCSX2 (PS2).
+   Both emulators only write their default bindings when their settings file does not exist yet (DuckStation) or has
+   no SettingsVersion (PCSX2). Kizuna writes that file before the first start, so without this the pad had no buttons
+   at all. Every button gets the keyboard key the emulator itself uses by default AND the first game controller
+   (SDL-0: DualSense, DualShock, Xbox and most USB pads). Names below come from the emulators' sources
+   (AnalogController / PadDualshock2 bindings, SDLInputSource names, keyboard generic mappings).
+   [bind, ps1 keyboard, ps2 keyboard, ps1 SDL, ps2 SDL] */
+const PAD_BINDS = [
+  ['Up', 'UpArrow', 'Up', 'DPadUp', 'DPadUp'], ['Right', 'RightArrow', 'Right', 'DPadRight', 'DPadRight'],
+  ['Down', 'DownArrow', 'Down', 'DPadDown', 'DPadDown'], ['Left', 'LeftArrow', 'Left', 'DPadLeft', 'DPadLeft'],
+  ['Triangle', 'I', 'I', 'Y', 'FaceNorth'], ['Circle', 'L', 'L', 'B', 'FaceEast'],
+  ['Cross', 'K', 'K', 'A', 'FaceSouth'], ['Square', 'J', 'J', 'X', 'FaceWest'],
+  ['Select', 'Backspace', 'Backspace', 'Back', 'Back'], ['Start', 'Enter', 'Return', 'Start', 'Start'],
+  ['L1', 'Q', 'Q', 'LeftShoulder', 'LeftShoulder'], ['R1', 'E', 'E', 'RightShoulder', 'RightShoulder'],
+  ['L2', '1', '1', '+LeftTrigger', '+LeftTrigger'], ['R2', '3', '3', '+RightTrigger', '+RightTrigger'],
+  ['L3', '2', '2', 'LeftStick', 'LeftStick'], ['R3', '4', '4', 'RightStick', 'RightStick'],
+  ['LUp', 'W', 'W', '-LeftY', '-LeftY'], ['LRight', 'D', 'D', '+LeftX', '+LeftX'],
+  ['LDown', 'S', 'S', '+LeftY', '+LeftY'], ['LLeft', 'A', 'A', '-LeftX', '-LeftX'],
+  ['RUp', 'T', 'T', '-RightY', '-RightY'], ['RRight', 'H', 'H', '+RightX', '+RightX'],
+  ['RDown', 'G', 'G', '+RightY', '+RightY'], ['RLeft', 'F', 'F', '-RightX', '-RightX'],
+  ['LargeMotor', '', '', 'LargeMotor', 'LargeMotor'], ['SmallMotor', '', '', 'SmallMotor', 'SmallMotor']
+];
+/* Replaces the given keys of one section with the entries (a key may repeat: that is how both emulators store several
+   bindings for one button), unless the section already holds one of them with a value — the user's own mapping wins. */
+function ensureSection(file, sec, entries, keepIfAny) {
+  let lines = [];
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch {}
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const keys = new Set(entries.map(e => e[0]));
+  let start = lines.findIndex(l => l.trim() === `[${sec}]`), end = start + 1;
+  if (start >= 0) {
+    while (end < lines.length && !/^\s*\[.*\]\s*$/.test(lines[end])) end++;
+    const body = lines.slice(start + 1, end);
+    const set = body.some(l => { const m = l.match(/^\s*([^=]+?)\s*=\s*(.*?)\s*$/); return m && keepIfAny.has(m[1]) && m[2]; });
+    if (set) return false;
+    const kept = body.filter(l => { const m = l.match(/^\s*([^=]+?)\s*=/); return !(m && keys.has(m[1])); });
+    while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+    lines.splice(start + 1, end - start - 1, ...kept, ...entries.map(([k, v]) => `${k} = ${v}`), ...(end < lines.length ? [''] : []));
+  } else {
+    if (lines.length) lines.push('');
+    lines.push(`[${sec}]`, ...entries.map(([k, v]) => `${k} = ${v}`));
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.join('\r\n') + '\r\n');
+  return true;
+}
+function ensureControls(id, file) {
+  const ps1 = id === 'ps1', pad = [];
+  for (const [b, k1, k2, s1, s2] of PAD_BINDS) {
+    const kb = ps1 ? k1 : k2, sdl = ps1 ? s1 : s2;
+    if (kb) pad.push([b, 'Keyboard/' + kb]);
+    pad.push([b, 'SDL-0/' + sdl]);
+  }
+  const bindKeys = new Set(PAD_BINDS.map(b => b[0]));
+  try {
+    const typeNow = iniValue(file, 'Pad1', 'Type');
+    ensureSection(file, 'Pad1', [...(typeNow ? [] : [['Type', ps1 ? 'AnalogController' : 'DualShock2']]), ...pad], bindKeys);
+    ensureSection(file, 'InputSources', [['SDL', 'true']], new Set(['SDL']));
+    // Esc or the controller's PS / Home button opens the emulator's pause menu (save, load, quit)
+    ensureSection(file, 'Hotkeys', [['OpenPauseMenu', 'Keyboard/Escape'], ['OpenPauseMenu', 'SDL-0/Guide'],
+      ['ToggleFullscreen', ps1 ? 'Keyboard/F11' : 'Keyboard/Alt & Keyboard/Return']], new Set(['OpenPauseMenu', 'ToggleFullscreen']));
   } catch {}
 }
 async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone) {
@@ -279,6 +366,7 @@ async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone) 
   if (!path.resolve(emulator).toLowerCase().startsWith(root.toLowerCase())) return { ok: true, game: target };
   const base = path.dirname(emulator), mult = Math.min(8, Math.max(1, parseInt(scale, 10) || 1));
   if (id === 'ps1' || id === 'ps2') {
+    gameFolderHint = path.parse(path.dirname(game)).root === path.dirname(game) ? '' : path.dirname(game); // the game's own folder (never a whole drive)
     const bios = await ensureBios(id, base);
     if (!bios) return { ok: false, code: 'bios', error: `${EMUS[id].name} için geçerli BIOS bulunamadı. Açılan “bios” klasörüne konsolundan aldığın BIOS dosyasını koy (${id === 'ps1' ? '512 KB' : '4 MB'}).` };
     if (id === 'ps1') patchIni(path.join(base, 'settings.ini'), { Main: { SetupWizardIncomplete: 'false' }, GPU: { ResolutionScale: mult }, Display: { VSync: vsync ? 'true' : 'false' } });
@@ -291,11 +379,12 @@ async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone) 
         Folders: { Bios: 'bios' }, Filenames: { BIOS: keep ? cur : bios }, 'EmuCore/GS': { upscale_multiplier: mult, VsyncEnable: vsync ? 'true' : 'false' }
       });
     }
+    ensureControls(id, id === 'ps1' ? path.join(base, 'settings.ini') : path.join(base, 'inis', 'PCSX2.ini'));
   } else if (id === 'ps3') {
     if (!fs.existsSync(path.join(base, 'dev_flash', 'vsh', 'module', 'vsh.self')))
       return { ok: false, code: 'firmware', error: 'RPCS3 için PS3 sistem yazılımı kurulu değil.' };
   } else if (id === 'ps4') await initShadPs4(emulator);
-  if (typeof deadzone === 'number') applyDeadzone(id, base, deadzone);
+  if (deadzone != null) applyDeadzone(id, base, deadzone);
   return { ok: true, game: target };
 }
 
@@ -412,6 +501,34 @@ function registerServices(getWin) {
     return { ok: true };
   });
 
+  /* One click: the official PS3 system software straight from Sony's own update server (the same file the
+     PlayStation site offers), then RPCS3 installs it. Only *.ps3.update.playstation.net URLs are accepted. */
+  let fwBusy = false;
+  ipcMain.handle('emu-firmware-auto', async () => {
+    const info = readJson(path.join(emuDir('ps3'), 'kizuna.json'), null);
+    if (!info || !fs.existsSync(info.path)) return { ok: false, error: 'Önce RPCS3’ü Kizuna’ya kur.' };
+    if (fwBusy) return { ok: false, error: 'Sistem yazılımı zaten indiriliyor.' };
+    fwBusy = true;
+    const base = path.dirname(info.path), done = () => fs.existsSync(path.join(base, 'dev_flash', 'vsh', 'module', 'vsh.self'));
+    try {
+      const list = await (await net.fetch('https://fus01.ps3.update.playstation.net/update/ps3/list/us/ps3-updatelist.txt', { headers: { 'User-Agent': UA } })).text();
+      const m = list.match(/CDN=(https?:\/\/[a-z0-9.-]+\.ps3\.update\.playstation\.net\/[^\s;]+\/PS3UPDAT\.PUP)/i);
+      if (!m) throw new Error('Sony güncelleme listesi okunamadı');
+      const ver = (list.match(/SystemSoftwareVersion=([\d.]+);CDN=[^;]*PS3UPDAT/i) || [])[1] || '';
+      const file = userData('downloads', 'PS3UPDAT.PUP');
+      send('emu-progress', { id: 'ps3', phase: 'firmware', percent: 0 });
+      await download(m[1], file, p => send('emu-progress', { id: 'ps3', phase: 'firmware', percent: Math.round(p * 100) }));
+      send('emu-progress', { id: 'ps3', phase: 'fwinstall', percent: 100 });
+      spawn(info.path, ['--installfw', file], { cwd: base, detached: true, stdio: 'ignore' }).unref();
+      for (let i = 0; i < 600 && !done(); i++) await new Promise(r => setTimeout(r, 1000)); // RPCS3 shows its own progress window
+      if (!done()) throw new Error('RPCS3 kurulumu tamamlanmadı. RPCS3 penceresindeki adımları kontrol et.');
+      try { fs.unlinkSync(file); } catch {}
+      send('emu-progress', { id: 'ps3', phase: 'done', percent: 100 });
+      return { ok: true, version: ver };
+    } catch (err) { return { ok: false, error: err.message }; }
+    finally { fwBusy = false; }
+  });
+
   ipcMain.handle('covers-get', (e, list) => {
     if (!covers) covers = readJson(coverFile(), {});
     const out = {};
@@ -437,4 +554,4 @@ function registerServices(getWin) {
   });
 }
 
-module.exports = { registerSchemes, registerServices, windowOptions, trackWindow, prepareLaunch };
+module.exports = { registerSchemes, registerServices, windowOptions, trackWindow, prepareLaunch, download, extract, userData };

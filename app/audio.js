@@ -55,7 +55,7 @@ const AudioEngine = (() => {
   let timer = null, track = null, step = 0, nextTime = 0, userEl = null, userSrc = null, onTrackEnd = null, sinkId = '';
 
   function ensure() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
+    if (ctx) { if (ctx.state === 'suspended' && !paused) ctx.resume().catch(() => {}); return ctx; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
@@ -350,9 +350,26 @@ const AudioEngine = (() => {
   }
   function setMusicVol(v) { if (ensure()) music.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
   function setSfxVol(v) { if (ensure()) sfx.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
+  /* Game mode: pause every Kizuna sound (music, effects, ambience) while a game runs and continue from the same
+     spot afterwards. Suspending the context freezes ctx.currentTime, so the synth scheduler simply waits. */
+  let paused = false, userWasPlaying = false;
+  function pauseAll(yes) {
+    yes = !!yes; if (yes === paused) return; paused = yes;
+    if (!ctx) return;
+    if (yes) {
+      userWasPlaying = !!(userEl && !userEl.paused);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+      setTimeout(() => { if (paused) { if (userEl) userEl.pause(); ctx.suspend().catch(() => {}); } }, 300);
+    } else {
+      ctx.resume().catch(() => {});
+      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(1, ctx.currentTime, 0.15);
+      if (userWasPlaying && userEl) userEl.play().catch(() => {});
+    }
+  }
 
   return {
-    ensure, click, key, notify, alarm, playSynth, playUser, stopAll, setMusicVol, setSfxVol, setSink, progress, time, seek,
+    ensure, click, key, notify, alarm, playSynth, playUser, stopAll, setMusicVol, setSfxVol, setSink, progress, time, seek, pauseAll,
+    get paused() { return paused; },
     ambientBus: () => (ensure() ? { ctx, bus: ambient } : null),
     get analyser() { return analyser; }, get context() { return ensure(); }
   };

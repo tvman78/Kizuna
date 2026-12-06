@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('kizuna', {
     open: (id, sub) => ipcRenderer.invoke('emu-open', id, sub),
     run: (id) => ipcRenderer.invoke('emu-run', id),
     firmware: () => ipcRenderer.invoke('emu-firmware'),
+    firmwareAuto: () => ipcRenderer.invoke('emu-firmware-auto'),
     onProgress: (cb) => { ipcRenderer.removeAllListeners('emu-progress'); ipcRenderer.on('emu-progress', (e, p) => cb(p)); }
   },
   covers: {
@@ -45,5 +46,13 @@ contextBridge.exposeInMainWorld('kizuna', {
     translate: (payload) => ipcRenderer.invoke('ai-translate', payload),
     onDelta: (cb) => { ipcRenderer.removeAllListeners('ai-delta'); ipcRenderer.on('ai-delta', (e, t) => cb(t)); },
     onAction: (cb) => { ipcRenderer.removeAllListeners('ai-action'); ipcRenderer.on('ai-action', (e, a) => cb(a)); }
+  },
+  llm: {
+    status: () => ipcRenderer.invoke('llm-status'),
+    install: (model) => ipcRenderer.invoke('llm-install', model),
+    remove: () => ipcRenderer.invoke('llm-remove'),
+    chat: (payload) => ipcRenderer.invoke('llm-chat', payload),
+    stop: () => ipcRenderer.invoke('llm-stop'),
+    onProgress: (cb) => { ipcRenderer.removeAllListeners('llm-progress'); ipcRenderer.on('llm-progress', (e, p) => cb(p)); }
   }
 });

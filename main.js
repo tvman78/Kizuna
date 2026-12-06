@@ -10,7 +10,9 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const { registerAi } = require('./ai');
 const { registerUpdater } = require('./updater');
-const { registerSchemes, registerServices, windowOptions, trackWindow, prepareLaunch } = require('./services');
+const services = require('./services');
+const { registerSchemes, registerServices, windowOptions, trackWindow, prepareLaunch } = services;
+const { registerLlm } = require('./llm');
 registerSchemes();
 
 let win = null, appIcon = null;
@@ -56,6 +58,7 @@ app.whenReady().then(() => {
     cb(d ? d.deviceId : '');
   });
   registerAi();
+  registerLlm(services);
   registerUpdater(() => win);
   registerServices(() => win);
   createWindow();
@@ -127,7 +130,7 @@ ipcMain.handle('launch', async (e, o) => {
       return { ok: false, error: 'Emülatör bulunamadı. Ayarlar › Emülatörler bölümünden .exe dosyasını seç.' };
     if (typeof game !== 'string' || !fs.existsSync(game))
       return { ok: false, error: 'Oyun dosyası bulunamadı (taşınmış veya silinmiş olabilir).' };
-    const prep = await prepareLaunch(consoleId, emulator, game, scale, vsync !== false, typeof deadzone === 'number' ? deadzone : undefined);
+    const prep = await prepareLaunch(consoleId, emulator, game, scale, vsync !== false, deadzone);
     if (!prep.ok) return prep;
     const child = spawn(emulator, buildArgs(consoleId, prep.game, !!fullscreen), {
       cwd: path.dirname(emulator), detached: true, stdio: 'ignore'
@@ -138,7 +141,7 @@ ipcMain.handle('launch', async (e, o) => {
     child.unref();
     // An emulator that closes right away could not boot the game: tell the user instead of staying silent
     await new Promise(r => setTimeout(r, 3500));
-    if (exited) return { ok: false, error: 'Emülatör oyunu açamadan kapandı. Oyun dosyası bozuk, eksik ya da bu emülatörle uyumsuz olabilir.' };
+    if (exited) return { ok: false, exited: true, error: 'Emülatör oyunu açamadan kapandı. Oyun dosyası bozuk, eksik ya da bu emülatörle uyumsuz olabilir.' };
     return { ok: true };
   } catch (err) {
     return { ok: false, error: 'Başlatılamadı: ' + err.message };

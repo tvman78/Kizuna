@@ -30,7 +30,7 @@ const DEFAULTS = {
   friends: [], requestsIn: [], requestsOut: [], blocked: [], reports: [],
   chats: {}, unread: {}, lastChat: '', aiChat: [], aiWarned: false,
   bg: '', bgType: '', bgDim: 0.55, userTracks: [], rail: true, musicRepeat: 'all',
-  micId: '', spkId: '', seenVersion: '', padNav: true, themeSound: true, themeSoundVol: 0.7, padDeadzone: 0.1
+  micId: '', spkId: '', seenVersion: '', padNav: true, themeSound: true, themeSoundVol: 0.7, padDeadzone: 0.1, padCal: null, padMaps: {}
 };
 function deepMerge(a, b) {
   for (const k in b) {
@@ -171,8 +171,8 @@ function applyAppearance() {
   $$('[data-i18n]').forEach(el => { el.textContent = T(el.dataset.i18n); });
   $$('[data-i18n-ph]').forEach(el => { el.placeholder = T(el.dataset.i18nPh); });
   const chip = $('#eraChip'); if (chip) chip.innerHTML = `<b>${S.year}</b> ${ERA_NAMES[eraFor(S.year)]}`;
+  ThemeFX.set(S.theme, !!S.bg);
   applyBg();
-  ThemeFX.set(S.theme);
   syncThemeSound();
   if (typeof I18n !== 'undefined') I18n.apply();
 }
@@ -325,7 +325,8 @@ const ThemeFX = (() => {
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#eef4ff" stroke-width=".7"/><path d="${d}" fill="none" stroke="#9fc0ff" stroke-width="2.4" opacity=".35"/></svg>`;
   }
   addEventListener('resize', () => { size(); if (mode) { clearTimeout(sceneTimer); sceneTimer = setTimeout(paintScene, 180); } });
-  return { set(theme) { const m = SCENES[theme] ? theme : null; if (m === mode) return; if (m) start(m); else stop(); } };
+  /* userBg: the user's own photo / GIF / video is the wallpaper → the painted scene (opaque) is not drawn over it */
+  return { set(theme, userBg) { const m = SCENES[theme] && !userBg ? theme : null; if (m === mode) return; if (m) start(m); else stop(); } };
 })();
 /* ---------- Theme ambience: on/off button in the top bar + switch and volume in Settings › Tema ---------- */
 const AMB_THEMES = ['japan', 'hawaii', 'noir', 'wild'];
@@ -352,11 +353,15 @@ function renderAmbBox() {
 }
 async function applyBg() {
   const el = $('#bgMedia');
-  if (!S.bg) { el.innerHTML = ''; el.classList.remove('on'); return; }
-  const url = await mediaURL(S.bg);
-  if (!url) { el.innerHTML = ''; el.classList.remove('on'); return; }
+  const none = () => { el.innerHTML = ''; el.classList.remove('on'); document.body.classList.remove('has-bg'); ThemeFX.set(S.theme, false); };
+  if (!S.bg) return none();
+  const want = S.bg, url = await mediaURL(want);
+  if (want !== S.bg) return; // a newer pick arrived meanwhile
+  if (!url) return none();
   el.innerHTML = mediaHTML(url, S.bgType) + `<i style="opacity:${S.bgDim}"></i>`;
-  el.classList.add('on');
+  el.classList.add('on'); document.body.classList.add('has-bg');
+  ThemeFX.set(S.theme, true);
+  const vid = el.querySelector('video'); if (vid && GameMode.on) { vid.dataset.gmPaused = '1'; vid.pause(); }
 }
 function setYear(y) {
   y = Math.round(+y);
@@ -665,7 +670,7 @@ function emuRowsHTML() {
     const c = CONSOLES[k], inst = emuInfo[k], pr = emuProg[k], linked = S.emulators[k];
     const state = !c.emu ? '<span class="muted small">PC için çalışan bir PS5 emülatörü henüz yok</span>'
       : pr && pr.phase !== 'done' && pr.phase !== 'error'
-        ? `<div class="emu-prog"><div class="upd-bar"><i style="width:${pr.percent || 0}%"></i></div><small>${pr.phase === 'extract' ? 'Kuruluyor…' : pr.phase === 'info' ? 'Hazırlanıyor…' : `İndiriliyor… %${pr.percent || 0}`}</small></div>`
+        ? `<div class="emu-prog"><div class="upd-bar"><i style="width:${pr.percent || 0}%"></i></div><small>${pr.phase === 'extract' ? 'Kuruluyor…' : pr.phase === 'info' ? 'Hazırlanıyor…' : pr.phase === 'firmware' ? `PS3 sistem yazılımı indiriliyor (resmi Sony sunucusu)… %${pr.percent || 0}` : pr.phase === 'fwinstall' ? 'RPCS3 sistem yazılımını kuruyor…' : `İndiriliyor… %${pr.percent || 0}`}</small></div>`
         : inst ? `<span class="emu-ok">✓ Kurulu ${esc(inst.version || '')}</span><button class="btn sm ghost" data-emurun="${k}">Aç</button>${c.bios ? `<button class="btn sm ghost" data-emubios="${k}" data-tip="Konsolundan aldığın BIOS dosyasını bu klasöre kopyala">${icon('folder', 14)} BIOS klasörü</button>` : ''}<button class="btn sm ghost" data-emuinst="${k}" data-tip="En yeni sürüme güncelle">↻</button><button class="btn sm ghost danger-t" data-emudel="${k}" data-tip="Emülatörü bilgisayardan sil">${icon('trash', 14)} Sil</button>`
           : linked ? `<span class="emu-ok">✓ Bağlı</span><button class="btn sm ghost danger-t" data-emuunlink="${k}" data-tip="Seçtiğin .exe bağlantısını kaldır (dosyaların silinmez)">${icon('x', 14)} Bağlantıyı kaldır</button><button class="btn sm primary" data-emuinst="${k}">${icon('download', 14)} Kizuna’ya kur</button>`
           : `<button class="btn sm primary" data-emuinst="${k}">${icon('download', 14)} Kizuna’ya kur</button>`;
@@ -719,10 +724,21 @@ async function installEmu(id) {
   log(`${c.emu} Kizuna’ya kuruldu (${r.version || ''})`);
   toast(`✅ <b>${c.emu}</b> kuruldu ve bağlandı!${c.bios ? ' Şimdi BIOS dosyanı “BIOS klasörü”ne kopyala.' : ''}`, 'ok', 6000);
   AudioEngine.notify(); rerenderEmuRows();
+  if (id === 'ps3' && api.emu.firmwareAuto) installFirmware(); // RPCS3 cannot boot anything without it: do it right away
+}
+/* PS3 system software from Sony's official update server, installed by RPCS3 (services.js › emu-firmware-auto) */
+async function installFirmware() {
+  emuProg.ps3 = { phase: 'firmware', percent: 0 }; rerenderEmuRows();
+  toast('⬇️ PS3 sistem yazılımı Sony’nin resmi sunucusundan indiriliyor (~200 MB). RPCS3 bitince kendisi kuracak.', 'info', 6000);
+  const r = await api.emu.firmwareAuto();
+  delete emuProg.ps3; rerenderEmuRows();
+  if (r.ok) { toast(`✅ PS3 sistem yazılımı kuruldu${r.version ? ' (' + esc(r.version) + ')' : ''}. RPCS3 oyun açmaya hazır.`, 'ok', 6000); log('PS3 sistem yazılımı kuruldu'); AudioEngine.notify(); }
+  else toast('PS3 sistem yazılımı kurulamadı: ' + esc(r.error) + ' — Oyunu başlatınca elle kurma seçeneği çıkar.', 'err', 7000);
+  return r;
 }
 function bindEmuEvents() {
   if (!api || !api.emu) return;
-  if (api.onGameExit) api.onGameExit(() => ThemeSound.hold('game', false));
+  if (api.onGameExit) api.onGameExit(() => GameMode.exit());
   api.emu.status().then(st => {
     emuInfo = Object.fromEntries(Object.entries(st).filter(([, v]) => v));
     let ch = false;
@@ -866,6 +882,27 @@ function bindSearch() {
   document.addEventListener('click', e => { if (!e.target.closest('#searchWrap')) box.classList.add('hidden'); });
 }
 
+/* ---------- Game mode: while a game runs Kizuna is silent and keeps its hands off the controller ----------
+   Music, effects and theme ambience pause (and continue from the same spot afterwards), background videos stop
+   decoding. Several emulators can run at once, so it is a counter. */
+const GameMode = {
+  n: 0,
+  get on() { return this.n > 0; },
+  enter() {
+    if (this.n++ > 0) return;
+    ThemeSound.hold('game', true); AudioEngine.pauseAll(true);
+    $$('#bgMedia video, .pf-media video').forEach(v => { if (!v.paused) { v.dataset.gmPaused = '1'; v.pause(); } });
+    document.body.classList.add('in-game');
+  },
+  exit() {
+    if (this.n === 0) return;
+    if (--this.n > 0) return;
+    ThemeSound.hold('game', false); AudioEngine.pauseAll(false);
+    $$('video[data-gm-paused]').forEach(v => { delete v.dataset.gmPaused; v.play().catch(() => {}); });
+    document.body.classList.remove('in-game');
+  }
+};
+
 /* ---------- Controller navigation (spatial focus) ----------
    D-pad / left stick move a highlight between clickable things, A clicks, B goes back / closes,
    LB/RB switch sections, Y focuses search, X toggles music, right stick scrolls, START toggles the rail. */
@@ -914,12 +951,26 @@ const Pad = (() => {
     const ids = NAV.map(n => n.id), i = ids.indexOf(current);
     go(ids[(i + d + ids.length) % ids.length]); setFocus(null);
   }
+  /* A pad that disconnects can leave its last state behind (stick still "up"): forget everything about it */
+  const gone = new Set();
+  let seen = { id: '', ts: 0, at: 0 };
+  function reset() { prev = []; lastDir = ''; repeatAt = 0; seen = { id: '', ts: 0, at: 0 }; }
+  addEventListener('gamepaddisconnected', e => { gone.add(e.gamepad.index); reset(); setFocus(null); });
+  addEventListener('gamepadconnected', e => { gone.delete(e.gamepad.index); reset(); });
+  const livePad = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p && p.connected !== false && !gone.has(p.index));
   function loop() {
     raf = requestAnimationFrame(loop);
     if (!S.padNav || document.hidden) return;
-    const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
-    if (!pad) { cancelAnimationFrame(raf); raf = 0; return; }
-    const b = pad.buttons.map(x => x.pressed), ax = pad.axes, now = performance.now();
+    if (GameMode.on) { reset(); return; }   // a game is running: the controller belongs to the emulator
+    const pad = livePad();
+    if (!pad) { reset(); cancelAnimationFrame(raf); raf = 0; return; }
+    const rd = PadMap.read(pad);   // PS2 adapters / taught layouts + per-stick drift calibration (pad-map.js)
+    const b = rd.buttons.map(x => x.pressed), ax = rd.axes, now = performance.now();
+    // Frozen data (no new report for 2 s while something still looks held) means the pad is gone: ignore it
+    const key = pad.index + '|' + pad.id;
+    if (seen.id !== key || pad.timestamp !== seen.ts) seen = { id: key, ts: pad.timestamp, at: now };
+    const held = b.some(Boolean) || rd.raw.some(v => Math.abs(v) > 0.5);
+    if (held && pad.timestamp && now - seen.at > 2000) { prev = b.map(() => true); lastDir = ''; return; }
     if (current === 'pad') { prev = b; return; }   // the controller test tab owns every button (hold Ⓑ there to leave)
     const pressed = i => b[i] && !prev[i];
     let dir = '';
@@ -934,7 +985,7 @@ const Pad = (() => {
     if (pressed(3) && !$('#app').classList.contains('hidden')) { $('#search').focus(); setFocus($('#search')); }
     if (pressed(2)) Music.toggle();
     if (pressed(9)) { const t = $('#railToggle'); if (t && !$('#app').classList.contains('hidden')) t.click(); }
-    if (Math.abs(ax[3] || 0) > Math.max(0.2, S.padDeadzone || 0)) { const v = $('#modal').classList.contains('hidden') ? $('#view') : $('#modalCard'); if (v) v.scrollTop += (ax[3] || 0) * 18; }
+    if (Math.abs(ax[3] || 0) > 0.12) { const v = $('#modal').classList.contains('hidden') ? $('#view') : $('#modalCard'); if (v) v.scrollTop += (ax[3] || 0) * 18; }
     prev = b;
   }
   return {
@@ -982,7 +1033,7 @@ const Voice = {
   stop() {
     const a = this.active; if (!a) return; this.active = null;
     clearTimeout(a.timer); try { a.proc.disconnect(); a.src.disconnect(); } catch {}
-    a.stream.getTracks().forEach(t => t.stop()); try { a.ctx.close(); } catch {} try { a.rec.remove(); } catch {}
+    a.stream.getTracks().forEach(t => t.stop()); try { a.ctx.close(); } catch {} try { a.rec.remove(); } catch {} try { if (a.grec) a.grec.remove(); } catch {}
     $('#voiceBtn').classList.remove('rec');
   },
   async start() {
@@ -997,15 +1048,37 @@ const Voice = {
     catch (e) { btn.classList.remove('busy'); toast('Mikrofona erişilemedi: ' + esc(e.message) + '. Ayarlar › Ses cihazları’ndan mikrofonunu seç.', 'err', 6000); return; }
     btn.classList.remove('busy');
     const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream);
+    /* Two recognizers hear the same audio: a free one (any words, for searches and game names) and one limited to
+       Kizuna's command phrases (much more accurate for commands). The best understood result wins. */
     const rec = new model.KaldiRecognizer(ctx.sampleRate);
+    let grec = null;
+    try { grec = new model.KaldiRecognizer(ctx.sampleRate, JSON.stringify(VoiceCmd.grammar())); grec.setWords(true); } catch { grec = null; }
     const proc = ctx.createScriptProcessor(4096, 1, 1);
-    let heard = '';
-    const finish = text => { const t = (text || heard || '').trim(); this.stop(); if (t) handleCommand(t); else toast('🎙️ Bir şey duyamadım — tekrar dene ya da sağ tıklayıp komutu yaz.', 'warn'); };
-    rec.on('result', m => { const t = m.result && m.result.text; if (t) finish(t); });
+    let heard = '', free = null, gram = null, settle = 0, done = false;
+    const decide = () => {
+      if (done) return; done = true;
+      const ft = (free || heard || '').trim();
+      const gt = gram && !/\[unk\]/.test(gram.text) ? gram.text.trim() : '';
+      const fc = ft ? VoiceCmd.parse(ft) : null, gc = gt && gram.conf >= 0.55 ? VoiceCmd.parse(gt) : null;
+      this.stop();
+      // the grammar result is preferred when it is confident; a search / free text only comes from the free one
+      if (gc && (!fc || fc.act === gc.act || fc.score < 0.9 || gram.conf >= 0.8) && !(fc && (fc.act === 'search' || fc.act === 'year'))) return handleCommand(gt, gc);
+      if (ft) return handleCommand(ft, fc);
+      if (gt) return handleCommand(gt, gc);
+      toast('🎙️ Bir şey duyamadım — tekrar dene ya da sağ tıklayıp komutu yaz.', 'warn');
+    };
+    const soon = () => { clearTimeout(settle); settle = setTimeout(decide, free !== null && (gram !== null || !grec) ? 0 : 450); };
+    rec.on('result', m => { const t = m.result && m.result.text; if (t) { free = t; soon(); } });
     rec.on('partialresult', m => { const t = m.result && m.result.partial; if (t) { heard = t; showVoiceBubble(t); } });
-    proc.onaudioprocess = e => { try { rec.acceptWaveform(e.inputBuffer); } catch {} };
+    if (grec) grec.on('result', m => {
+      const r = m.result || {}, ws = r.result || [];
+      if (!r.text) return;
+      gram = { text: r.text, conf: ws.length ? ws.reduce((s, w) => s + (w.conf || 0), 0) / ws.length : 0 };
+      if (free !== null) soon();
+    });
+    proc.onaudioprocess = e => { try { rec.acceptWaveform(e.inputBuffer); if (grec) grec.acceptWaveform(e.inputBuffer); } catch {} };
     src.connect(proc); proc.connect(ctx.destination);
-    this.active = { ctx, src, proc, rec, stream, timer: setTimeout(() => finish(heard), 7000) };
+    this.active = { ctx, src, proc, rec, grec, stream, timer: setTimeout(decide, 7000) };
     btn.classList.add('rec');
     toast('🎙️ Dinliyorum… (ör. “kütüphaneyi aç”, “tema hawaii”, “müziği çal”)', 'info', 2500);
   }
@@ -1085,29 +1158,35 @@ function wordsToYear(t) {
   if (n < 1900 && ws.length >= 2) { const a = EN[ws[0]], rest = ws.slice(1).reduce((s, w) => s + (EN[w] || 0), 0); if (a >= 10 && a <= 30) n = a * 100 + rest; }
   return n >= 1900 && n <= 3000 ? n : null;
 }
-function handleCommand(raw) {
-  const t = fold(raw);
-  toast(`🎙️ “${esc(raw)}”`);
-  let m;
-  const wy = wordsToYear(t); if (wy && /yil|year|yap|arayuz|\d/.test(t + ' yil')) return setYear(wy);
-  if (/tam ekran|fullscreen/.test(t)) return api && api.fullscreen ? api.fullscreen() : null;
-  if (/yenilik|guncelleme|news|what.?s new/.test(t)) return showWhatsNew('');
-  if (/noir|kara yagmur|max payne|yagmur tema/.test(t)) return setTheme('noir');
-  if (/vahsi|wild assault/.test(t)) return setTheme('wild');
-  if (/japon|sakura vadisi|sakura tema/.test(t)) return setTheme('japan');
-  if (/dram|keman|drama|violin/.test(t)) return Music.play('kara');
-  if ((m = t.match(/(?:ara|bul|search)\s+(.+)/))) { $('#search').value = m[1]; $('#search').dispatchEvent(new Event('input')); $('#search').focus(); return; }
-  if ((m = t.match(/(\d{4})/))) return setYear(+m[1]);
-  if (/hawaii|pembe|vice/.test(t)) return setTheme('hawaii');
-  if (/tema/.test(t)) { const th = THEMES.find(x => t.includes(fold(x.name).split(' ')[0])); if (th) return setTheme(th.id); return go('settings', 'theme'); }
-  if (/(muzi|sarki|music).*(dur|kapat|stop)|sessiz/.test(t)) return Music.stop();
-  if (/(muzi|sarki|music).*(cal|ac|baslat|play)|sonraki sarki/.test(t)) return /sonraki/.test(t) ? Music.next() : Music.play(Music.cur || Music.defaultId());
-  const map = [['kutuphane|library', 'library'], ['oyunlar|katalog|magaza|games', 'catalog'],
-    ['yapay|asistan|\\bai\\b|zeka', 'ai'], ['muzik|music', 'music'], ['kaydedilen|saved', 'saved'], ['gecmis|history', 'history'], ['ayar|settings', 'settings'], ['yardim|help', 'help'], ['profil|profile', 'profile']];
-  for (const [re, id] of map) if (new RegExp(re).test(t)) return go(id);
-  if (/tur|rehber/.test(t)) return startTour();
-  if (/kontrol|kol|gamepad/.test(t)) return padCheck();
-  toast('Komutu anlayamadım. Yardım › Sesli Komutlar bölümüne bakabilirsin.', 'warn');
+/* Runs a spoken or typed command (understanding is in voice-cmd.js) */
+function handleCommand(raw, pre, quiet) {
+  const c = pre || VoiceCmd.parse(raw);
+  if (!quiet) toast(`🎙️ “${esc(raw)}”`);
+  if (!c) return toast('Komutu anlayamadım. Yardım › Sesli Komutlar bölümüne bakabilirsin.', 'warn');
+  const [k, v] = c.act.split(':');
+  const scrollBox = () => $('#modal').classList.contains('hidden') ? $('#view') : $('#modalCard');
+  const vol = d => { S.musicVol = Math.min(1, Math.max(0, Math.round((S.musicVol + d) * 100) / 100)); AudioEngine.setMusicVol(S.musicVol); save(); toast(`🔊 Müzik sesi: %${Math.round(S.musicVol * 100)}`); };
+  switch (k) {
+    case 'search': { const s = $('#search'); s.value = c.arg; s.dispatchEvent(new Event('input')); s.focus(); return; }
+    case 'year': return setYear(c.arg);
+    case 'theme': return setTheme(c.arg);
+    case 'go': if (v === 'pad') return padCheck(); return go(v, c.sub);
+    case 'play': return launch(c.arg.lib);
+    case 'game': return c.arg.cat ? openGame(c.arg.cat) : (go('library'), toast(`🎮 ${esc(c.arg.name)}`));
+    case 'game-lib': return c.arg.cat ? openGame(c.arg.cat) : launch(c.arg.lib);
+    case 'music':
+      if (v === 'play') return Music.play(Music.cur || Music.defaultId());
+      if (v === 'stop') return Music.stop();
+      if (v === 'next') return Music.step(1);
+      if (v === 'prev') return Music.step(-1);
+      return Music.play({ drama: 'kara', rock: 'katana', relax: 'sakura' }[v]);
+    case 'vol': return vol(v === 'up' ? 0.1 : -0.1);
+    case 'fullscreen': return api && api.fullscreen ? api.fullscreen() : null;
+    case 'news': return showWhatsNew('');
+    case 'tour': return startTour();
+    case 'back': if (!$('#modal').classList.contains('hidden')) return closeModal(); return current !== 'library' ? go('library') : null;
+    case 'scroll': { const b = scrollBox(); if (b) b.scrollBy({ top: (v === 'down' ? 1 : -1) * innerHeight * 0.6, behavior: 'smooth' }); return; }
+  }
 }
 
 /* ======================= VIEWS ======================= */
@@ -1195,7 +1274,7 @@ async function addOwnGameMobile(c, title, catalogId) {
 const PSX = {
   open(g) {
     if (!g.mid) return toast('Bu oyun bu telefonda eklenmemiş — Kütüphane › Oyun Ekle ile dosyanı ekle.', 'warn');
-    Music.stop(); this.close(); ThemeSound.hold('game', true);
+    this.close(); GameMode.enter();
     const fr = document.createElement('iframe');
     fr.id = 'psxFrame'; fr.allow = 'autoplay; fullscreen; gamepad';
     fr.src = `psx.html#id=${encodeURIComponent(g.mid)}&file=${encodeURIComponent(g.path || 'game.chd')}&lang=${S.lang}`;
@@ -1205,7 +1284,7 @@ const PSX = {
   },
   close() {
     const fr = $('#psxFrame'); if (!fr) return;
-    fr.remove(); document.body.classList.remove('psx-on'); ThemeSound.hold('game', false);
+    fr.remove(); document.body.classList.remove('psx-on'); GameMode.exit();
     try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch {}
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -1236,14 +1315,25 @@ async function addOwnGame(c, title, catalogId) {
 function firmwareModal(c) {
   const m = openModal(`<h2>${icon('download', 22)} PS3 sistem yazılımı gerekli</h2>
   <p class="muted">RPCS3’ün oyun açabilmesi için resmi PS3 sistem yazılımı bir kez kurulmalı.</p>
+  ${api.emu.firmwareAuto ? `<div class="dl-opt"><div><b>Otomatik kur (önerilen)</b><small>Kizuna dosyayı Sony’nin resmi güncelleme sunucusundan indirir, RPCS3 kurar.</small></div><button class="btn primary" id="fwAuto">${icon('download', 14)} İndir ve kur</button></div>
+  <p class="muted small">Ya da elle:</p>` : ''}
   <div class="dl-opt"><div><b>1 · Resmi dosyayı indir</b><small>PlayStation sitesinden PS3UPDAT.PUP dosyasını indir.</small></div><button class="btn ghost" id="fwGet">${icon('download', 14)} Siteyi aç</button></div>
   <div class="dl-opt"><div><b>2 · Dosyayı seç</b><small>RPCS3 kurulumu yapar. Bitince oyunu yeniden başlat.</small></div><button class="btn primary" id="fwPick">${icon('folder', 14)} PUP dosyasını seç</button></div>`);
   $('#fwGet', m).onclick = () => openExt(c.fw);
+  const fa = $('#fwAuto', m); if (fa) fa.onclick = () => { closeModal(); installFirmware(); };
   $('#fwPick', m).onclick = async () => {
     const r = await api.emu.firmware();
     if (r.ok) { closeModal(); toast('⏳ RPCS3 sistem yazılımını kuruyor. Bitince oyunu yeniden başlat.', 'ok', 7000); }
     else if (r.error) toast(esc(r.error), 'err', 5000);
   };
+}
+/* The Controller tab's deadzones for the emulator: { l, r } per stick, only once the user set them */
+function padDzForEmu() {
+  if (!S.padDzSet) return undefined;
+  if (!S.padCal || !Object.keys(S.padCal).length) return typeof S.padDeadzone === 'number' ? S.padDeadzone : undefined; // set with the older single slider
+  const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p && p.connected !== false && S.padCal[p.id]);
+  const c = PadMap.calFor(pad || null); // the connected calibrated pad, else the last one calibrated
+  return { l: Math.min(0.5, c.l.dz + Math.hypot(c.l.cx, c.l.cy)), r: Math.min(0.5, c.r.dz + Math.hypot(c.r.cx, c.r.cy)) };
 }
 async function launch(g) {
   const c = CONSOLES[g.console];
@@ -1259,10 +1349,10 @@ async function launch(g) {
   const emu = S.emulators[g.console];
   if (!emu) { toast(`${c.emu} bağlı değil — önce Ayarlar › Emülatörler'den bağla`, 'warn'); return go('settings', 'emu'); }
   toast(`🚀 <b>${esc(g.title)}</b> başlatılıyor...`);
-  ThemeSound.hold('game', true); // ambience stays quiet while a game is running
-  const r = await api.launch({ consoleId: g.console, emulator: emu, game: g.path, fullscreen: S.graphics.fullscreen, scale: S.graphics.scale, vsync: S.graphics.vsync !== false, deadzone: S.padDzSet && typeof S.padDeadzone === 'number' ? S.padDeadzone : undefined });
+  GameMode.enter(); // Kizuna's music, sounds and ambience pause while the game runs
+  const r = await api.launch({ consoleId: g.console, emulator: emu, game: g.path, fullscreen: S.graphics.fullscreen, scale: S.graphics.scale, vsync: S.graphics.vsync !== false, deadzone: padDzForEmu() });
   if (!r.ok) {
-    ThemeSound.hold('game', false);
+    if (!r.exited) GameMode.exit(); // if the emulator started and closed, its game-exit event already ended game mode
     if (r.code === 'bios') { api.emu.open(g.console, 'bios'); go('settings', 'emu'); return toast('📁 ' + esc(r.error), 'warn', 8000); }
     if (r.code === 'firmware') return firmwareModal(c);
     return toast(esc(r.error), 'err', 7000);
@@ -1529,16 +1619,17 @@ VIEWS.ai = v => {
   renderAi();
   const inp = $('#aiIn');
   const send = () => { const t = inp.value; inp.value = ''; aiSend(t); };
-  $('#aiSend').onclick = () => { if (aiBusy && api && api.ai) api.ai.stop(); else send(); };
+  $('#aiSend').onclick = () => { if (aiBusy && api && api.ai) { if (aiMode === 'local') api.llm.stop(); else api.ai.stop(); } else send(); };
   inp.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
   $$('[data-q]', v).forEach(b => b.onclick = () => aiSend(b.dataset.q));
   $('#aiClear').onclick = () => { if (aiBusy) return; S.aiChat = []; save(); if (api && api.ai) api.ai.reset(); go('ai'); };
   setAiBusy(aiBusy);
   aiStatus().then(st => {
     const b = $('#aiBadge'); if (!b) return;
-    b.className = 'ai-badge ' + (st.hasKey ? 'on' : 'off');
-    b.innerHTML = st.hasKey ? `● Claude bağlı` : `○ Çevrimdışı mod`;
-    b.dataset.tip = st.hasKey ? `Gerçek yapay zekâ: ${st.model}` : (st.desktop ? 'Gerçek yapay zekâ için Ayarlar › Kizuna AI’den API anahtarı ekle' : 'Gerçek yapay zekâ masaüstü uygulamasında çalışır');
+    const loc = st.local && st.local.installed;
+    b.className = 'ai-badge ' + (st.hasKey || loc ? 'on' : 'off');
+    b.innerHTML = st.hasKey ? `● Claude bağlı` : loc ? `● Yerel model` : `○ Çevrimdışı mod`;
+    b.dataset.tip = st.hasKey ? `Gerçek yapay zekâ: ${st.model}` : loc ? `İnternetsiz çalışan yerel dil modeli: ${st.local.name}` : (st.desktop ? 'Gerçek sohbet için Ayarlar › Kizuna AI’den yerel modeli indir ya da API anahtarı ekle' : 'Gerçek yapay zekâ masaüstü uygulamasında çalışır');
     b.onclick = () => go('settings', 'ai');
   });
   inp.focus();
@@ -1568,14 +1659,52 @@ function aiSend(text) {
   }
   if (aiBusy) return toast('Kizuna AI hâlâ cevap yazıyor…', 'warn');
   S.aiChat.push({ from: 'me', text, time: Date.now() }); S.aiChat = S.aiChat.slice(-120); save(); renderAi();
-  aiStatus().then(st => { if (st.hasKey) aiSendReal(text); else aiSendOffline(text); });
+  aiStatus().then(st => { if (st.hasKey) aiSendReal(text); else if (st.local && st.local.installed) aiSendLocal(text); else aiSendOffline(text); });
 }
 /* ---- Real AI (Claude) ---- */
-let aiBusy = false;
+let aiBusy = false, aiMode = '';
 async function aiStatus() {
   if (!api || !api.ai) return { hasKey: false, desktop: false };
-  try { return { ...(await api.ai.status()), desktop: true }; } catch { return { hasKey: false, desktop: true }; }
+  let local = null; try { local = api.llm ? await api.llm.status() : null; } catch {}
+  try { return { ...(await api.ai.status()), desktop: true, local }; } catch { return { hasKey: false, desktop: true, local }; }
 }
+/* ---- Offline local model (llm.js): a real conversation without internet or an API key ---- */
+async function aiSendLocal(text) {
+  // short, clear commands ("temayı hawaii yap", "müziği durdur") are done right away, like voice commands
+  const c = VoiceCmd.parse(text), short = text.trim().split(/\s+/).length <= 6;
+  if (c && short && c.score >= 1 && !/^(search|scroll|back|game-lib|play)/.test(c.act)) {
+    handleCommand(text, c, true);
+    S.aiChat.push({ from: 'ai', time: Date.now(), text: I18n.t('Tamamdır! ✓'), chips: cmdChip(c) }); save(); if (current === 'ai') renderAi();
+    return;
+  }
+  setAiBusy(true); aiMode = 'local';
+  const history = S.aiChat.filter(m => !m.warn && !m.live && m.text).slice(-13, -1).map(m => ({ role: m.from === 'me' ? 'user' : 'assistant', content: String(m.text).slice(0, 2000) }));
+  const msg = { from: 'ai', text: '', time: Date.now(), live: true };
+  S.aiChat.push(msg); if (current === 'ai') renderAi();
+  api.ai.onDelta(t => { msg.text += t; if (current === 'ai') updateLiveBubble(msg); });
+  const r = await api.llm.chat({ messages: [...history, { role: 'user', content: text }], context: aiContext() + '\n' + aiFacts([text, ...history.slice(-3).map(m => m.content)].join(' ')), lang: S.lang });
+  delete msg.live; setAiBusy(false); aiMode = '';
+  msg.text = msg.text.trim();
+  if (!r.ok) { msg.warn = !r.aborted; msg.text = (msg.text ? msg.text + '\n\n' : '') + (r.aborted ? '⏹ Durduruldu.' : '⚠️ ' + r.error); }
+  if (!msg.text) msg.text = '…';
+  if (hasProfanity(msg.text)) msg.text = 'Bu cevabı gösteremiyorum. Başka bir şey sorar mısın?';
+  save(); if (current === 'ai') renderAi();
+}
+/* A small model makes up years and platforms: give it the true catalog rows that fit the question
+   (games named in it or in the last answers, and the console / genre asked about) */
+const AI_GENRES = { 'RPG': /\b(rpg|rol)/, 'Aksiyon': /\b(aksiyon|action)/, 'Yarış': /\b(yaris|araba|racing|race)/, 'Macera': /\b(macera|adventure)/, 'Platform': /\bplatform/, 'Korku': /\b(korku|horror|scary)/, 'Açık Dünya': /\b(acik dunya|open world|sandbox)/, 'FPS': /\b(fps|nisanci|shooter|savas)/, 'Dövüş': /\b(dovus|fighting|fight)/, 'Gizlilik': /\b(gizlilik|stealth|sizma)/, 'Strateji': /\b(strateji|strategy)/, 'Spor': /\b(spor|futbol|sport|football|basketbol)/ };
+function aiFacts(q) {
+  const t = fold(q).replace(/playstation\s*/g, 'ps').replace(/\bps\s+(\d)/g, 'ps$1');
+  const cons = (t.match(/\bps[1-5]\b/g) || []).map(s => s.slice(2));
+  const gen = Object.keys(AI_GENRES).filter(g => AI_GENRES[g].test(t));
+  const named = GAMES.filter(g => { const n = fold(g.t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); return n.length > 3 && t.includes(n); });
+  const pick = GAMES.filter(g => !named.includes(g) && (cons.length || gen.length) && (!cons.length || cons.includes(g.c.slice(2))) && (!gen.length || gen.includes(g.g)));
+  const rows = [...named, ...pick.slice(0, 14)].slice(0, 18);
+  if (!rows.length) return '';
+  return 'Kizuna kataloğundan DOĞRU bilgiler (oyun adı | konsol | çıkış yılı | tür). Oyun önerirken önce bunlardan seç ve yıl/konsol bilgisini buradan al:\n'
+    + rows.map(g => `${g.t} | ${CONSOLES[g.c].short} | ${g.y} | ${g.g}`).join('\n');
+}
+const cmdChip = c => { const [k, v] = c.act.split(':'); return k === 'theme' ? ['theme:' + c.arg] : k === 'year' ? ['year:' + c.arg] : k === 'go' ? ['go:' + v] : k === 'music' && v === 'stop' ? ['music:stop'] : k === 'game' && c.arg.cat ? ['game:' + c.arg.cat] : undefined; };
 function aiContext() {
   return `kullanıcı adı: ${S.profile.name}; arayüz dili: ${S.lang} (${(LANGS[S.lang] || {}).name || ''}); tema: ${S.theme}; arayüz yılı: ${S.year}; çalan müzik: ${Music.playing ? Music.cur : 'yok'}; `
     + `kütüphanedeki oyunlar: ${S.library.map(g => g.title).slice(0, 30).join(', ') || 'boş'}; son oynananlar: ${S.played.slice(0, 10).join(', ') || 'yok'}; `
@@ -1855,9 +1984,18 @@ async function renderAiSettings() {
   const box = $('#aiSet'); if (!box) return;
   const st = await aiStatus();
   if (!box.isConnected) return; // the user already left Settings
-  if (!st.desktop) { box.innerHTML = '<p class="muted">Gerçek yapay zekâ bağlantısı Kizuna masaüstü uygulamasında çalışır (Baslat.bat).</p>'; return; }
-  box.innerHTML = `<div class="ai-state ${st.hasKey ? 'on' : 'off'}"><b>${st.hasKey ? '● Bağlı — Kizuna AI, Claude ile çalışıyor' : '○ Çevrimdışı mod — basit hazır cevaplar'}</b>
-    <small>Model: ${esc(st.model || 'claude-opus-5-5')}${st.hasKey && !st.stored ? ' · anahtar ortam değişkeninden okunuyor' : ''}</small></div>
+  if (!st.desktop) { box.innerHTML = '<p class="muted">Gerçek yapay zekâ bağlantısı Kizuna masaüstü uygulamasında çalışır.</p>'; return; }
+  const L = st.local || {}, gb = n => (n / 1e9).toLocaleString(S.lang || 'tr', { maximumFractionDigits: 1 }) + ' GB';
+  box.innerHTML = `<div class="ai-state ${st.hasKey || L.installed ? 'on' : 'off'}"><b>${st.hasKey ? '● Bağlı — Kizuna AI, Claude ile çalışıyor' : L.installed ? '● Yerel model — Kizuna AI internetsiz sohbet ediyor' : '○ Çevrimdışı mod — basit hazır cevaplar'}</b>
+    <small>${st.hasKey ? 'Model: ' + esc(st.model || 'claude-opus-5-5') + (!st.stored ? ' · anahtar ortam değişkeninden okunuyor' : '') : L.installed ? 'Model: ' + esc(L.name || '') : 'Aşağıdan ücretsiz yerel modeli indir ya da bir API anahtarı ekle.'}</small></div>
+  <div class="llm-box card">
+    <h3>💻 Yerel yapay zekâ (ücretsiz, internetsiz)</h3>
+    <p class="muted">Kizuna AI’nin gerçek bir sohbet yapabilmesi için bilgisayarına bir dil modeli indirir. Model tamamen bu bilgisayarda çalışır: internet, hesap ya da ücret gerekmez ve yazdıkların hiçbir yere gönderilmez. API anahtarı eklersen Kizuna AI daha güçlü olan Claude’u kullanır.</p>
+    ${(L.models || [{ key: 'std', name: 'Qwen3 1.7B', size: L.size || 1.13e9 }]).map(m => `<div class="dl-opt llm-opt ${L.model === m.key ? 'on' : ''}"><div><b>${m.key === 'big' ? 'Gelişmiş' : 'Standart'} · ${esc(m.name)}</b><small>${m.key === 'big' ? `Daha akıllı ve daha düzgün Türkçe, ama cevaplar daha yavaş gelir. En az 8 GB RAM önerilir. İndirme: ${gb(m.size)}` : `Hızlı cevap verir, her bilgisayarda çalışır. İndirme: ${gb(m.size)}`}</small></div>
+      ${L.model === m.key ? `<span class="emu-ok">✓ Kurulu</span><button class="btn sm ghost" id="llmDel">${icon('trash', 14)} Kaldır</button>` : `<button class="btn sm ${L.model || m.key !== 'std' ? 'ghost' : 'primary'}" data-llmget="${m.key}" ${L.installing ? 'disabled' : ''}>${icon('download', 14)} ${L.model ? 'Bu modele geç' : 'İndir'}</button>`}</div>`).join('')}
+    <div class="row-btns"><div class="mic-meter llm-prog ${L.installing ? '' : 'hidden'}"><i id="llmBar"></i></div><small class="muted" id="llmPct"></small></div>
+  </div>
+  <h3 class="ai-claude-h">☁️ Claude (en güçlü, isteğe bağlı)</h3>
   <p class="muted">Kizuna AI’yi ChatGPT / Gemini gibi gerçek bir yapay zekâ yapmak için bir <b>Anthropic API anahtarı</b> gir. Anahtarı <a class="lnk" id="aiKeyLink">console.anthropic.com</a> › API Keys bölümünden alabilirsin. Kullanım ücretlidir ve Anthropic hesabından faturalanır.</p>
   <div class="row-inp"><input type="password" id="aiKey" placeholder="${st.stored ? 'Kayıtlı anahtar var — değiştirmek için yenisini yapıştır' : 'sk-ant-...'}" autocomplete="off" spellcheck="false">
   <button class="btn primary" id="aiKeySave">${icon('check', 16)} Kaydet</button>${st.stored ? `<button class="btn ghost" id="aiKeyDel">Kaldır</button>` : ''}</div>
@@ -1870,6 +2008,17 @@ async function renderAiSettings() {
     toast('🤖 Kizuna AI artık Claude ile bağlı!', 'ok'); log('Kizuna AI gerçek yapay zekâya bağlandı'); renderAiSettings();
   };
   const d = $('#aiKeyDel'); if (d) d.onclick = async () => { await api.ai.clearKey(); toast('API anahtarı kaldırıldı'); renderAiSettings(); };
+  const hook = () => api.llm.onProgress(p => { const bar = $('#llmBar'), pc = $('#llmPct'); if (bar) bar.style.width = p.percent + '%'; if (pc) pc.textContent = p.phase === 'done' ? '' : '%' + p.percent; if (p.phase === 'done' && $('[data-llmget]')) renderAiSettings(); });
+  if (L.installing) hook(); // came back to Settings while it is still downloading
+  $$('[data-llmget]', box).forEach(g => g.onclick = async () => {
+    if (g.dataset.llmget === 'big' && L.ram && L.ram < 7.5e9 && !confirm(I18n.t('Bu bilgisayarda 8 GB’tan az RAM var; gelişmiş model çok yavaş çalışabilir. Yine de indirilsin mi?'))) return;
+    $$('[data-llmget]', box).forEach(b => { b.disabled = true; }); $('.llm-prog').classList.remove('hidden'); hook();
+    toast('⬇️ Yerel model indiriliyor — bu biraz sürebilir, Kizuna’yı kullanmaya devam edebilirsin.', 'info', 5000);
+    const r = await api.llm.install(g.dataset.llmget);
+    if (!r.ok) { toast('Yerel model indirilemedi: ' + esc(r.error), 'err', 6000); return renderAiSettings(); }
+    toast('🤖 Yerel model hazır! Kizuna AI artık internetsiz sohbet edebilir.', 'ok', 5000); log('Kizuna AI yerel modeli kuruldu'); AudioEngine.notify(); renderAiSettings();
+  });
+  const ld = $('#llmDel'); if (ld) ld.onclick = async () => { const r = await api.llm.remove(); toast(r.ok ? 'Yerel model kaldırıldı' : esc(r.error), r.ok ? 'ok' : 'err'); renderAiSettings(); };
 }
 
 /* ---------- Help ---------- */
@@ -1884,6 +2033,9 @@ VIEWS.help = v => {
     ['Kontrolcümü nasıl bağlarım?', 'Kolunu USB/Bluetooth ile bağla ve bir tuşa bas. Artık Kizuna’yı kolunla gezebilirsin: yön tuşları ile seç, A ile tıkla, B ile geri, LB/RB ile bölümler. Oyun içi tuş eşleştirmesi emülatörün kendi menüsünden yapılır.'],
     ['Kontrolcü sekmesinde neler var?', 'Kolunu bağlayınca bastığın her tuş ekrandaki kontrolcüde parlar. Analog çubukları, L2/R2 basma gücünü görür, titreşimi test eder ve ölü bölgeyi kalibre edersin. DualSense ve DualShock 4’te pil durumu, ışık çubuğu rengi, hareket sensörü ve dokunmatik yüzey de vardır; DualSense’te ayrıca adaptif tetikleri, oyuncu ışıklarını ve mikrofon ışığını ayarlarsın.'],
     ['Ölü bölge oyunlarda da geçerli mi?', 'Evet. Kontrolcü sekmesinde ölü bölgeyi değiştirdiysen, oyunu başlatırken bu değer Kizuna’nın kurduğu emülatörlere (DuckStation, PCSX2, RPCS3, shadPS4) de yazılır. Kendin bağladığın emülatörlerin ayarlarına dokunulmaz.'],
+    ['Oyunda tuşlar çalışmıyor, ne yapmalıyım?', 'Kizuna’nın kurduğu DuckStation ve PCSX2’de klavye ve kontrolcü tuşları oyunu başlatırken otomatik atanır (ok tuşları, Enter, Backspace ve I/J/K/L; kontrolcüde normal PlayStation düzeni). Esc oyun menüsünü açar. Emülatörde tuşları kendin değiştirdiysen senin ayarların korunur.'],
+    ['Kizuna AI internetsiz sohbet edebilir mi?', 'Evet. Ayarlar › Kizuna AI’den ücretsiz yerel modeli (yaklaşık 1,1 GB) bir kez indir. Model tamamen bilgisayarında çalışır; yazdıkların hiçbir yere gönderilmez. API anahtarı eklersen daha güçlü olan Claude kullanılır.'],
+    ['Kizuna oyun ya da BIOS indirebilir mi?', 'Hayır. Oyunlar ve PS1/PS2 BIOS dosyaları telif hakkıyla korunur; Kizuna bunları korsan sitelerden indirmez. Kendi disklerinden aldığın yedekleri Kütüphane’ye ekleyebilirsin. BIOS dosyanı kendi konsolundan alıp İndirilenler ya da Masaüstü’ne koyarsan Kizuna onu otomatik bulur. PS3 sistem yazılımını ise Sony’nin resmi sunucusundan kendisi indirir.'],
     ['Işık ve adaptif tetikler neden çalışmıyor?', 'Bu özellikler Windows sürümünde, kol Kizuna’ya özel olarak bağlandığında çalışır: Kontrolcü sekmesinde “Etkinleştir” düğmesine bir kez bas. Telefonda bu özellikler yoktur. Oyun açıldığında emülatör kendi ışık ve tetik ayarlarını gönderebilir.'],
     ['Ban kuralları', 'Ceza süresi suçun ağırlığına göre değişir: küfür ilk seferde 1 gün, başkasına ağır hakaret ilk seferde 3 gün. Aynı ihlali her tekrarlayışta süre iki katına çıkar (1 → 2 → 4 → 8 gün…). Kizuna AI’ye uygunsuz yazarsan önce uyarılırsın; devam edersen 20 saniye sonra ban başlar ve uygulama yeniden açılsa bile ban ekranı görünür.']
   ];

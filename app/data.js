@@ -330,6 +330,19 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.28', date: '2026-12-06', title: 'Oyun modu, PS2 kolu ve yerel yapay zekâ',
+    items: [
+      ['🎮', 'Emülatörlerde otomatik tuş ataması', 'PS1 ve PS2 oyunları artık ilk açılışta klavye ve kontrolcüyle oynanır: Kizuna tuşları emülatöre kendisi atar. Senin yaptığın atamalara dokunulmaz.'],
+      ['🔇', 'Oyun modu', 'Oyun açılınca Kizuna’nın müziği, sesleri ve hareketli arka planı durur; oyundan çıkınca kaldığı yerden devam eder.'],
+      ['🕹️', 'PS2 kontrolcü desteği', 'USB adaptörle bağlanan PS2 kolları Kontrolcü testinde tanınır. Farklı tuş düzenli kollar için “Tuşları eşleştir” sihirbazı eklendi.'],
+      ['🎯', 'Gelişmiş drift düzeltme', 'İki adımlı otomatik kalibrasyon her çubuğun merkez kaymasını, ölü bölgesini ve dış sınırını ayrı ölçer. Canlı drift göstergesi ve tepki eğrisi eklendi; ayarlar her kol için ayrı saklanır.'],
+      ['🧠', 'Yerel yapay zekâ', 'Kizuna AI için ücretsiz bir dil modeli indirilebilir: internet ve API anahtarı olmadan gerçek sohbet eder.'],
+      ['🎙️', 'Daha iyi sesli komutlar', 'Sesli komutlar artık yanlış duyulan kelimeleri düzeltir, oyun adlarını tanır ve daha fazla ifadeyi anlar.'],
+      ['💿', 'PS3 sistem yazılımı tek tıkla', 'RPCS3 kurulunca resmi PS3 sistem yazılımı Sony’nin sunucusundan indirilip kurulur. PS1/PS2 BIOS dosyan İndirilenler ya da Masaüstü’ndeyse otomatik bulunur.'],
+      ['🐞', 'Düzeltmeler', 'Kol ayrılınca menünün kendi kendine kayması ve bazı hazır temalarda GIF, fotoğraf ya da video arka planın görünmemesi düzeltildi.']
+    ]
+  },
+  {
     v: '1.0.27', date: '2026-12-03', title: 'Hareketli menü ikonları',
     items: [
       ['✨', 'Canlı sol menü', 'Sol menüdeki ikonlara tıklayınca her biri kendine özgü bir animasyonla hareket eder: kitaplar sallanır, dişli döner, saat geri sarar, kol titrer.']

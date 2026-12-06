@@ -9,9 +9,13 @@
   const PS_NAMES = ['Çarpı (✕)', 'Daire (○)', 'Kare (□)', 'Üçgen (△)', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Yukarı', 'Aşağı', 'Sol', 'Sağ', 'PS', 'Dokunmatik yüzey'];
   const XB_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Yukarı', 'Aşağı', 'Sol', 'Sağ', 'Xbox', 'Paylaş'];
   const GEN_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'LS', 'RS', 'Yukarı', 'Aşağı', 'Sol', 'Sağ', 'Home', 'Ek tuş'];
+  const PS2_NAMES = ['Çarpı (✕)', 'Daire (○)', 'Kare (□)', 'Üçgen (△)', 'L1', 'R1', 'L2', 'R2', 'Select', 'Start', 'L3', 'R3', 'Yukarı', 'Aşağı', 'Sol', 'Sağ', 'Analog / PS', '—'];
+  const isPsFam = f => f === 'ps' || f === 'ps2';
 
   function kind(pad) {
     const id = (pad && pad.id || '').toLowerCase();
+    if (PadMap.isDS3(pad)) return { fam: 'ps2', name: 'DualShock 3 (PS3)' };
+    if (PadMap.isPS2(pad)) return { fam: 'ps2', name: 'PlayStation 2 kontrolcüsü (USB adaptör)' };
     if (/0df2|dualsense edge/.test(id)) return { fam: 'ps', name: 'DualSense Edge' };
     if (/0ce6|dualsense/.test(id)) return { fam: 'ps', name: 'DualSense (PS5)' };
     if (/05c4|09cc|dualshock|ba0/.test(id) && /054c|sony|dualshock|wireless controller/.test(id)) return { fam: 'ps', name: 'DualShock 4 (PS4)' };
@@ -20,26 +24,21 @@
     const clean = (pad && pad.id || 'Kontrolcü').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
     return { fam: 'gen', name: clean || 'PC kontrolcüsü' };
   }
-  const namesFor = fam => fam === 'ps' ? PS_NAMES : fam === 'xb' ? XB_NAMES : GEN_NAMES;
-  const listPads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
-  const dzOut = (x, y, dz) => {
-    const m = Math.hypot(x, y);
-    if (m <= dz || m === 0) return [0, 0];
-    const k = (Math.min(1, m) - dz) / (1 - dz) / m;
-    return [x * k, y * k];
-  };
+  const namesFor = fam => fam === 'ps' ? PS_NAMES : fam === 'ps2' ? PS2_NAMES : fam === 'xb' ? XB_NAMES : GEN_NAMES;
+  const gone = new Set(); // pads that reported a disconnect keep their last state in some drivers: ignore them
+  const listPads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected !== false && !gone.has(p.index));
   const fmt = n => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(3);
 
   /* ---------- the controller drawing (original vector art, 600×380) ---------- */
   function faceGlyph(i, fam, x, y) {
-    if (fam !== 'ps') return `<text x="${x}" y="${y + 6}" class="pl-glyph">${['A', 'B', 'X', 'Y'][i]}</text>`;
+    if (!isPsFam(fam)) return `<text x="${x}" y="${y + 6}" class="pl-glyph">${['A', 'B', 'X', 'Y'][i]}</text>`;
     if (i === 0) return `<path class="pl-gl ps-x" d="M${x - 7} ${y - 7}L${x + 7} ${y + 7}M${x + 7} ${y - 7}L${x - 7} ${y + 7}"/>`;
     if (i === 1) return `<circle class="pl-gl ps-o" cx="${x}" cy="${y}" r="7.5"/>`;
     if (i === 2) return `<rect class="pl-gl ps-s" x="${x - 7}" y="${y - 7}" width="14" height="14" rx="1.5"/>`;
     return `<path class="pl-gl ps-t" d="M${x} ${y - 8.5}L${x + 8.5} ${y + 6}H${x - 8.5}Z"/>`;
   }
   function controllerSVG(fam) {
-    const ps = fam === 'ps', lb = ps ? ['L1', 'R1', 'L2', 'R2'] : ['LB', 'RB', 'LT', 'RT'];
+    const ps = isPsFam(fam), ps2 = fam === 'ps2', lb = ps ? ['L1', 'R1', 'L2', 'R2'] : ['LB', 'RB', 'LT', 'RT'];
     const face = [[450, 207], [492, 165], [408, 165], [450, 123]];
     const dpad = [[150, 128, 0, -1], [150, 202, 0, 1], [113, 165, -1, 0], [187, 165, 1, 0]];
     const dpadPath = (cx, cy, dx, dy) => dy ? `M${cx - 12} ${cy - 15 * dy}h24v${18 * dy}l-12 ${12 * dy}l-12 ${-12 * dy}z` : `M${cx - 15 * dx} ${cy - 12}v24h${18 * dx}l${12 * dx} -12l${-12 * dx} -12z`;
@@ -59,13 +58,14 @@
       <path class="pl-body" d="M150 66 H450 C520 66 560 104 575 172 L598 290 C606 340 570 374 530 367 C500 362 482 338 462 306 L432 268 H168 L138 306 C118 338 100 362 70 367 C30 374 -6 340 2 290 L25 172 C40 104 80 66 150 66 Z"/>
       <path d="M150 66 H450 C520 66 560 104 575 172 L580 196 C560 120 520 84 450 84 H150 C80 84 40 120 20 196 L25 172 C40 104 80 66 150 66 Z" fill="url(#plRim)"/>
       <!-- touchpad / centre -->
-      ${ps ? `<g class="pl-btn" data-b="17"><rect x="222" y="78" width="156" height="92" rx="14"/><text x="300" y="130" class="pl-lbl dim">TOUCHPAD</text></g><circle class="pl-touch" data-touch="0" r="8" cx="300" cy="124"/><circle class="pl-touch" data-touch="1" r="8" cx="300" cy="124"/>`
+      ${ps2 ? `<text x="300" y="112" class="pl-lbl dim">PlayStation 2</text>`
+        : ps ? `<g class="pl-btn" data-b="17"><rect x="222" y="78" width="156" height="92" rx="14"/><text x="300" y="130" class="pl-lbl dim">TOUCHPAD</text></g><circle class="pl-touch" data-touch="0" r="8" cx="300" cy="124"/><circle class="pl-touch" data-touch="1" r="8" cx="300" cy="124"/>`
         : `<g class="pl-btn" data-b="17"><rect x="284" y="112" width="32" height="14" rx="7"/></g>`}
-      <g class="pl-btn" data-b="8"><rect x="${ps ? 196 : 238}" y="${ps ? 86 : 150}" width="14" height="26" rx="7"/></g>
-      <g class="pl-btn" data-b="9"><rect x="${ps ? 390 : 348}" y="${ps ? 86 : 150}" width="14" height="26" rx="7"/></g>
-      <text x="${ps ? 203 : 245}" y="${ps ? 128 : 192}" class="pl-lbl xs">${ps ? 'CREATE' : fam === 'xb' ? 'VIEW' : 'SELECT'}</text>
-      <text x="${ps ? 397 : 355}" y="${ps ? 128 : 192}" class="pl-lbl xs">${ps ? 'OPTIONS' : fam === 'xb' ? 'MENU' : 'START'}</text>
-      <g class="pl-btn" data-b="16"><circle cx="300" cy="${ps ? 212 : 82}" r="${ps ? 13 : 17}"/><text x="300" y="${ps ? 216.5 : 87}" class="pl-lbl xs">${ps ? 'PS' : fam === 'xb' ? 'X' : '⌂'}</text></g>
+      <g class="pl-btn" data-b="8"><rect x="${ps2 ? 252 : ps ? 196 : 238}" y="${ps2 ? 140 : ps ? 86 : 150}" width="${ps2 ? 26 : 14}" height="${ps2 ? 12 : 26}" rx="6"/></g>
+      <g class="pl-btn" data-b="9"><rect x="${ps2 ? 322 : ps ? 390 : 348}" y="${ps2 ? 140 : ps ? 86 : 150}" width="${ps2 ? 26 : 14}" height="${ps2 ? 12 : 26}" rx="6"/></g>
+      <text x="${ps2 ? 265 : ps ? 203 : 245}" y="${ps2 ? 168 : ps ? 128 : 192}" class="pl-lbl xs">${ps2 ? 'SELECT' : ps ? 'CREATE' : fam === 'xb' ? 'VIEW' : 'SELECT'}</text>
+      <text x="${ps2 ? 335 : ps ? 397 : 355}" y="${ps2 ? 168 : ps ? 128 : 192}" class="pl-lbl xs">${ps2 ? 'START' : ps ? 'OPTIONS' : fam === 'xb' ? 'MENU' : 'START'}</text>
+      <g class="pl-btn" data-b="16"><circle cx="300" cy="${ps ? 212 : 82}" r="${ps ? 13 : 17}"/><text x="300" y="${ps ? 216.5 : 87}" class="pl-lbl xs">${ps2 ? 'A' : ps ? 'PS' : fam === 'xb' ? 'X' : '⌂'}</text></g>
       <!-- d-pad -->
       <circle cx="150" cy="165" r="50" class="pl-well"/>
       ${dpad.map(([cx, cy, dx, dy], i) => `<g class="pl-btn" data-b="${12 + i}"><path d="${dpadPath(cx, cy, dx, dy)}"/></g>`).join('')}
@@ -238,7 +238,6 @@
   let st = null;   // live state of the open tab
 
   VIEWS.pad = v => {
-    const dz = S.padDeadzone != null ? S.padDeadzone : 0.1;
     v.innerHTML = head(T('nav.pad'), 'Kolunu bağla ve test et: tuşlar, analog çubuklar, tetikler ve titreşim — her şey anlık.')
       + `<div class="pl-top">
           <div class="pl-badge" id="plBadge"></div>
@@ -249,6 +248,8 @@
           <div class="pl-center panel"><div class="pl-ctrl" id="plCtrl"></div>
             <div class="pl-wait" id="plWait"><div class="pl-wait-ic">${icon('pad', 46)}</div><b>Kontrolcü bekleniyor</b><span>Kolunu USB veya Bluetooth ile bağla ve herhangi bir tuşa bas.</span></div>
             <div class="pl-last" id="plLast"></div>
+            <div class="pl-learn hidden" id="plLearn"><small id="plLearnN"></small><b id="plLearnQ"></b><span class="muted small">Doğru tuş yoksa “Atla”ya bas.</span>
+              <div class="pl-rbtns"><button class="btn ghost" id="plLearnSkip">Atla</button><button class="btn ghost" id="plLearnCancel">İptal</button></div></div>
           </div>
           <div class="pl-side">${trigBox(7, 'Sağ tetik')}${stickBox('r')}</div>
         </div>
@@ -265,15 +266,25 @@
             </div>
             <div class="field row pl-range"><label>Şiddet</label><input type="range" id="plRumPow" min="10" max="100" step="5" value="80"><output id="plRumPowV">80%</output></div>
           </div>
-          <div class="panel pl-tool">
-            <h3>🎯 Ölü bölge kalibrasyonu</h3>
-            <p class="muted small">Çubuk bırakıldığında kendi kendine hareket ediyorsa ölü bölgeyi biraz büyüt. Bu değer Kizuna menülerinde ve oyunu başlatırken Kizuna’nın kurduğu emülatörlerde de kullanılır.</p>
-            <div class="field row pl-range"><label>Ölü bölge</label><input type="range" id="plDz" min="0" max="40" step="1" value="${Math.round(dz * 100)}"><output id="plDzV">${Math.round(dz * 100)}%</output></div>
-            <div class="pl-rbtns"><button class="btn primary" id="plCal">Otomatik kalibre et</button><button class="btn ghost" id="plDzReset">Varsayılan (10%)</button></div>
+          <div class="panel pl-tool pl-drift">
+            <h3>🎯 Drift düzeltme</h3>
+            <p class="muted small">Çubuk bırakıldığında kendi kendine kayıyorsa “Otomatik kalibre et”e bas: Kizuna iki çubuğu ayrı ayrı ölçer, merkez kaymasını düzeltir ve gereken ölü bölgeyi bulur. Ayarlar Kizuna menülerinde ve oyunu başlatırken Kizuna’nın kurduğu emülatörlerde kullanılır.</p>
+            <div class="pl-health" id="plHealth"></div>
+            <div class="pl-rbtns"><button class="btn primary" id="plCal">Otomatik kalibre et</button><button class="btn ghost" id="plDzReset">Sıfırla</button></div>
             <p class="muted small" id="plCalNote"></p>
+            <details class="pl-adv"><summary>Gelişmiş ayarlar</summary>
+              <div class="field row pl-range"><label>Sol çubuk ölü bölgesi</label><input type="range" data-dzs="l" min="0" max="40" step="1"><output data-dzv="l"></output></div>
+              <div class="field row pl-range"><label>Sağ çubuk ölü bölgesi</label><input type="range" data-dzs="r" min="0" max="40" step="1"><output data-dzv="r"></output></div>
+              <div class="field row pl-range"><label>Dış sınır</label><input type="range" id="plOuter" min="70" max="100" step="1"><output id="plOuterV"></output></div>
+              <div class="field row"><label>Tepki eğrisi</label><select id="plCurve"><option value="lin">Doğrusal</option><option value="soft">Yumuşak (hassas nişan)</option><option value="fast">Hızlı</option></select></div>
+              <p class="muted small" id="plCenterInfo"></p>
+              <p class="muted small">Dış sınır: çubuk sonuna kadar itildiğinde %100’e ulaşmıyorsa düşür. Merkez düzeltmesi yalnızca otomatik kalibrasyonla ölçülür.</p>
+            </details>
           </div>
           <div class="panel pl-tool">
             <h3>🧾 Ham veriler</h3>
+            <p class="muted small" id="plMapNote"></p>
+            <div class="pl-rbtns"><button class="btn ghost" id="plMapBtn">🎮 Tuşları eşleştir</button><button class="btn ghost hidden" id="plMapReset">Varsayılan düzen</button></div>
             <p class="muted small" id="plInfo">—</p>
             <div class="pl-raw" id="plRawB"></div>
             <div class="pl-raw ax" id="plRawA"></div>
@@ -283,7 +294,7 @@
         <p class="pl-hint"><span class="pl-hold" id="plHold"><i></i></span><span>Bu sayfada kolun tuşları yalnızca test içindir.</span> <span>Çıkmak için bu tuşu 1 saniye basılı tut:</span> <b id="plHoldKey">Ⓑ</b></p>`;
 
     if (st) stop();
-    st = { v, idx: -1, sig: '', prevB: [], dz, trail: { l: [], r: [] }, holdAt: 0, cal: null, log: [], cache: new Map() };
+    st = { v, idx: -1, sig: '', prevB: [], prevRaw: [], trail: { l: [], r: [] }, holdAt: 0, cal: null, learn: null, log: [], cache: new Map(), rest: { l: [], r: [] } };
     st.btnEls = null;
     bindTools(); bindSony();
     st.raf = requestAnimationFrame(loop);
@@ -308,8 +319,14 @@
     $('#plCtrl').innerHTML = controllerSVG(k ? k.fam : 'ps');
     st.btnEls = {}; $$('#plCtrl [data-b]').forEach(el => (st.btnEls[el.dataset.b] ||= []).push(el));
     st.v.classList.toggle('pl-on', !!pad);
-    $('#plHoldKey').textContent = k && k.fam === 'ps' ? '○' : 'Ⓑ';
-    ['l', 'r'].forEach(s => { const c = q(`[data-sl3="${s}"]`); if (c) c.textContent = k && k.fam !== 'ps' ? (s === 'l' ? 'LS' : 'RS') : (s === 'l' ? 'L3' : 'R3'); });
+    $('#plHoldKey').textContent = k && isPsFam(k.fam) ? '○' : 'Ⓑ';
+    ['l', 'r'].forEach(s => { const c = q(`[data-sl3="${s}"]`); if (c) c.textContent = k && !isPsFam(k.fam) ? (s === 'l' ? 'LS' : 'RS') : (s === 'l' ? 'L3' : 'R3'); });
+    st.learn = null; $('#plLearn').classList.add('hidden');
+    const custom = pad && PadMap.saved(pad), map = pad && PadMap.mapFor(pad);
+    $('#plMapReset').classList.toggle('hidden', !custom);
+    $('#plMapNote').textContent = !pad ? '' : custom ? 'Bu kol için senin eşleştirdiğin tuş düzeni kullanılıyor.'
+      : map ? 'PS2 adaptörü algılandı: hazır tuş düzeni kullanılıyor. Tuşlar yanlış yanıyorsa “Tuşları eşleştir”e bas.'
+      : pad.mapping !== 'standard' ? 'Bu kol standart olmayan bir tuş düzeni kullanıyor. Tuşlar yanlış yanıyorsa “Tuşları eşleştir”e bas.' : '';
     const b = $('#plBadge');
     if (!pad) {
       b.className = 'pl-badge wait';
@@ -336,14 +353,23 @@
     hydrate(st.v);
   }
 
+  /* draws each stick's deadzone (centred on its measured offset) and fills the advanced form */
   function applyDz() {
-    const dz = st.dz;
-    ['l', 'r'].forEach(s => { const c = q(`[data-dz="${s}"]`); if (c) c.setAttribute('r', (62 * dz).toFixed(1)); const r = q(`[data-dzr="${s}"]`); if (r) r.setAttribute('r', (13 + 27 * dz).toFixed(1)); });
-    put($('#plDzV'), 'text', Math.round(dz * 100) + '%');
+    const c = PadMap.calFor(activePad());
+    ['l', 'r'].forEach(s => {
+      const k = c[s], dot = q(`[data-dz="${s}"]`);
+      if (dot) { dot.setAttribute('r', (62 * k.dz).toFixed(1)); dot.setAttribute('cx', (k.cx * 62).toFixed(1)); dot.setAttribute('cy', (k.cy * 62).toFixed(1)); }
+      const r = q(`[data-dzr="${s}"]`); if (r) r.setAttribute('r', (13 + 27 * k.dz).toFixed(1));
+      const sl = q(`[data-dzs="${s}"]`); if (sl) sl.value = Math.round(k.dz * 100);
+      const o = q(`[data-dzv="${s}"]`); if (o) o.textContent = Math.round(k.dz * 100) + '%';
+    });
+    const ou = $('#plOuter'); if (ou) { ou.value = Math.round(Math.min(c.l.outer, c.r.outer) * 100); $('#plOuterV').textContent = ou.value + '%'; }
+    const cu = $('#plCurve'); if (cu) cu.value = c.curve;
+    const f = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3);
+    const ci = $('#plCenterInfo'); if (ci) ci.textContent = `Merkez düzeltmesi — Sol: X ${f(c.l.cx)} Y ${f(-c.l.cy)} · Sağ: X ${f(c.r.cx)} Y ${f(-c.r.cy)}`;
   }
 
-  function stickUpdate(s, x, y, pressed) {
-    const [ox, oy] = dzOut(x, y, st.dz);
+  function stickUpdate(s, x, y, ox, oy, pressed) {
     put(q(`[data-raw="${s}"]`), 'cx', (x * 62).toFixed(1)); put(q(`[data-raw="${s}"]`), 'cy', (y * 62).toFixed(1));
     const dot = q(`[data-dot="${s}"]`);
     put(dot, 'cx', (ox * 62).toFixed(1)); put(dot, 'cy', (oy * 62).toFixed(1));
@@ -368,16 +394,17 @@
     if (sig !== st.sig) { st.sig = sig; if (pad) st.idx = pad.index; rebuild(pad); if (pad) AudioEngine.notify && AudioEngine.notify(); }
     if (!pad) return;
 
-    const B = pad.buttons, A = pad.axes;
+    if (st.learn) { learnStep(pad, now); return; }
+    const rd = PadMap.read(pad), B = rd.buttons, A = rd.axes, R = rd.raw;
     for (let i = 0; i < B.length; i++) {
       const on = B[i].pressed || B[i].value > 0.12;
       if (on !== !!st.prevB[i]) {
         (st.btnEls[i] || []).forEach(el => el.classList.toggle('on', on));
-        const rb = q(`[data-rb="${i}"]`); if (rb) rb.classList.toggle('on', on);
         if (on) pushLog(i);
       }
       st.prevB[i] = on;
     }
+    pad.buttons.forEach((b, i) => { const on = b.pressed || b.value > 0.12; if (on !== !!st.prevRaw[i]) { const rb = q(`[data-rb="${i}"]`); if (rb) rb.classList.toggle('on', on); } st.prevRaw[i] = on; });
     /* triggers: analogue pressure 0–100 % */
     [6, 7].forEach(t => {
       const val = B[t] ? B[t].value : 0, pct = Math.round(val * 100);
@@ -385,18 +412,20 @@
       (st.btnEls[t] || []).forEach(el => put(el, '--p', val.toFixed(3)));
       put(q(`[data-tb="${t}"]`), 'class', 'pl-trigbox panel' + (pct > 0 ? ' live' : '') + (pct >= 99 ? ' full' : ''));
     });
-    stickUpdate('l', A[0] || 0, A[1] || 0, B[10] && B[10].pressed);
-    stickUpdate('r', A[2] || 0, A[3] || 0, B[11] && B[11].pressed);
-    for (let i = 0; i < A.length; i++) {
-      put(q(`[data-ra="${i}"]`), '--p', ((A[i] + 1) * 50).toFixed(1) + '%');
-      put(q(`[data-rav="${i}"]`), 'text', A[i].toFixed(2));
+    stickUpdate('l', R[0], R[1], A[0], A[1], B[10].pressed);
+    stickUpdate('r', R[2], R[3], A[2], A[3], B[11].pressed);
+    const PA = pad.axes;
+    for (let i = 0; i < PA.length; i++) {
+      put(q(`[data-ra="${i}"]`), '--p', (Math.max(0, Math.min(2, PA[i] + 1)) * 50).toFixed(1) + '%');
+      put(q(`[data-rav="${i}"]`), 'text', PA[i].toFixed(2));
     }
-    calibrate(now, A);
+    health(R);
+    calibrate(now, R);
     sonyFrame();
 
     /* hold Ⓑ / ○ for 1 s to leave the tab */
     const hold = $('#plHold');
-    if (B[1] && B[1].pressed) {
+    if (B[1].pressed) {
       if (!st.holdAt) st.holdAt = now;
       const p = Math.min(1, (now - st.holdAt) / 1000);
       put(hold, '--p', (p * 100).toFixed(0) + '%'); put(hold, 'class', 'pl-hold on');
@@ -411,20 +440,108 @@
     el.innerHTML = st.log.map((x, k) => `<span class="${k ? '' : 'new'}">${esc(x)}</span>`).join('');
   }
 
-  /* auto calibration: measure how far the released sticks drift for 2.5 s, add a safety margin */
-  function calibrate(now, A) {
+  /* Live drift monitor: how far each stick sits from the centre while it looks released (last ~1 s) */
+  function health(R) {
+    const el = $('#plHealth'); if (!el || st.cal) return;
+    const row = (s, x, y) => {
+      const m = Math.hypot(x, y), buf = st.rest[s];
+      if (m < 0.3) { buf.push(m); if (buf.length > 60) buf.shift(); }
+      if (!buf.length) return '';
+      const d = Math.max(...buf), lvl = d < 0.05 ? 'ok' : d < 0.12 ? 'mid' : 'bad';
+      const word = lvl === 'ok' ? 'Sağlıklı' : lvl === 'mid' ? 'Hafif drift' : 'Belirgin drift';
+      return `<span class="pl-tag pl-hl ${lvl}"><i></i>${s === 'l' ? 'Sol' : 'Sağ'}: ${word} · ${(d * 100).toFixed(1)}%</span>`;
+    };
+    const html = row('l', R[0], R[1]) + row('r', R[2], R[3]);
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+
+  /* Automatic calibration in two steps:
+     1) 3 s hands off → centre offset (average) and noise (largest wobble) of each stick → its own deadzone;
+     2) 4 s rolling both sticks around the edge → the smallest full-tilt radius → outer range. */
+  function calibrate(now, R) {
     const c = st.cal; if (!c) return;
-    c.max = Math.max(c.max, Math.hypot(A[0] || 0, A[1] || 0), Math.hypot(A[2] || 0, A[3] || 0));
     const left = Math.max(0, c.end - now);
-    put($('#plCalNote'), 'text', `Çubuklara dokunma… ${(left / 1000).toFixed(1)} sn`);
+    if (c.phase === 1) {
+      c.n++; ['l', 'r'].forEach((s, k) => { const x = R[k * 2], y = R[k * 2 + 1], a = c[s]; a.sx += x; a.sy += y; a.pts.push([x, y]); });
+      if (Math.hypot(R[0], R[1]) > 0.45 || Math.hypot(R[2], R[3]) > 0.45) c.moved = true;
+      put($('#plCalNote'), 'text', `1/2 · Çubuklara dokunma… ${(left / 1000).toFixed(1)} sn`);
+      if (left > 0) return;
+      if (c.moved || c.n < 10) { st.cal = null; $('#plCal').disabled = false; $('#plCalNote').textContent = 'Çubuklar hareket ettirildi, kalibrasyon iptal. Çubuklara dokunmadan tekrar dene.'; return; }
+      ['l', 'r'].forEach(s => {
+        const a = c[s], mx = a.sx / c.n, my = a.sy / c.n;
+        const cx = Math.abs(mx) > 0.012 ? mx : 0, cy = Math.abs(my) > 0.012 ? my : 0;
+        const noise = Math.max(...a.pts.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+        a.res = { cx: +cx.toFixed(4), cy: +cy.toFixed(4), dz: Math.min(0.4, Math.max(0.03, Math.ceil((noise * 1.4 + 0.02) * 100) / 100)), drift: Math.hypot(mx, my) + noise };
+        a.sec = new Array(16).fill(0);
+      });
+      c.phase = 2; c.end = now + 4000; return;
+    }
+    ['l', 'r'].forEach((s, k) => {
+      const a = c[s], x = R[k * 2] - a.res.cx, y = R[k * 2 + 1] - a.res.cy, m = Math.hypot(x, y);
+      if (m > 0.5) { const i = Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * 16) % 16; a.sec[i] = Math.max(a.sec[i], m); }
+    });
+    put($('#plCalNote'), 'text', `2/2 · Şimdi iki çubuğu da kenarlarından birkaç kez tam daire çevir… ${(left / 1000).toFixed(1)} sn`);
     if (left > 0) return;
     st.cal = null; $('#plCal').disabled = false;
-    if (c.max > 0.45) { $('#plCalNote').textContent = 'Çubuklar hareket ettirildi, kalibrasyon iptal. Çubuklara dokunmadan tekrar dene.'; return; }
-    setDz(Math.min(0.4, Math.max(0.03, Math.ceil((c.max * 1.3 + 0.02) * 100) / 100)));
-    $('#plCalNote').textContent = `✓ Kalibre edildi — kayma: ${(c.max * 100).toFixed(1)}%, ölü bölge: ${Math.round(st.dz * 100)}%`;
+    const out = {};
+    ['l', 'r'].forEach(s => {
+      const a = c[s], got = a.sec.filter(v => v > 0).sort((p, q2) => p - q2);
+      let outer = 1;
+      if (got.length >= 10) { outer = got[Math.floor(got.length * 0.2)]; outer = outer > 0.97 ? 1 : Math.max(0.7, Math.min(1, +outer.toFixed(2))); }
+      out[s] = { ...a.res, outer }; delete out[s].drift;
+    });
+    const prev = PadMap.calFor(activePad());
+    setCal({ l: out.l, r: out.r, curve: prev.curve });
+    const pct = s => (c[s].res.drift * 100).toFixed(1) + '%';
+    $('#plCalNote').textContent = `✓ Kalibre edildi — Sol: kayma ${pct('l')}, ölü bölge ${Math.round(out.l.dz * 100)}% · Sağ: kayma ${pct('r')}, ölü bölge ${Math.round(out.r.dz * 100)}%`
+      + (c.l.sec.filter(Boolean).length < 10 || c.r.sec.filter(Boolean).length < 10 ? ' (dış sınır ölçülemedi: çubuklar tam çevrilmedi)' : '');
+    st.rest = { l: [], r: [] };
     AudioEngine.notify && AudioEngine.notify();
   }
-  function setDz(d) { st.dz = d; S.padDeadzone = d; S.padDzSet = true; save(); const r = $('#plDz'); if (r) r.value = Math.round(d * 100); applyDz(); }
+  /* save calibration; the emulators get max(deadzone + offset) per stick at the next game start */
+  function setCal(c) {
+    const pad = activePad(); if (!pad) return toast('Önce bir kontrolcü bağla', 'warn');
+    PadMap.saveCal(pad, c); S.padDzSet = true; save(); applyDz();
+  }
+  function patchCal(fn) { const c = PadMap.calFor(activePad()); fn(c); setCal(c); }
+
+  /* ---- button mapping wizard (PS2 adapters and other non-standard pads) ---- */
+  const LEARN = [[3, 'b'], [1, 'b'], [0, 'b'], [2, 'b'], [4, 'b'], [5, 'b'], [6, 'b'], [7, 'b'], [8, 'b'], [9, 'b'], [10, 'b'], [11, 'b'], [12, 'b'], [13, 'b'], [14, 'b'], [15, 'b'], [16, 'b'],
+    [0, 'a', 'Sol çubuğu SAĞA it'], [1, 'a', 'Sol çubuğu AŞAĞI it'], [2, 'a', 'Sağ çubuğu SAĞA it'], [3, 'a', 'Sağ çubuğu AŞAĞI it']];
+  function learnStart() {
+    const pad = activePad(); if (!pad) return toast('Önce bir kontrolcü bağla', 'warn');
+    st.learn = { step: 0, base: PadMap.snap(pad), map: { b: new Array(18).fill(null), a: [null, null, null, null] }, wait: false, t0: performance.now() };
+    $('#plLearn').classList.remove('hidden'); learnShow();
+  }
+  function learnShow() {
+    const L = st.learn; if (!L) return;
+    $$('#plCtrl .learn').forEach(e => e.classList.remove('learn'));
+    const [i, t, txt] = LEARN[L.step];
+    $('#plLearnN').textContent = `${L.step + 1} / ${LEARN.length}`;
+    $('#plLearnQ').textContent = t === 'a' ? txt : `${st.names[i] || 'Tuş ' + i} tuşuna bas`;
+    if (t === 'b') (st.btnEls[i] || []).forEach(e => e.classList.add('learn'));
+    else { const st2 = q(`[data-stick="${i < 2 ? 'l' : 'r'}"]`); if (st2) st2.classList.add('learn'); }
+  }
+  function learnNext(bind) {
+    const L = st.learn, [i, t] = LEARN[L.step];
+    if (bind) { if (t === 'a') L.map.a[i] = { i: bind.i, s: bind.s }; else L.map.b[i] = bind; }
+    L.step++; L.wait = !!bind;
+    if (L.step < LEARN.length) return learnShow();
+    const pad = activePad();
+    // sticks nobody taught fall back to the usual axis order
+    L.map.a = L.map.a.map((a, k) => a || { i: k, s: 1 });
+    PadMap.save(pad, L.map); save();
+    st.learn = null; $('#plLearn').classList.add('hidden'); st.sig = '';
+    toast('✅ Tuş düzeni kaydedildi — bu kol artık Kizuna’da doğru çalışır.', 'ok');
+    AudioEngine.notify && AudioEngine.notify();
+  }
+  function learnStep(pad, now) {
+    const L = st.learn;
+    if (L.wait) { if (PadMap.idle(pad, L.base)) L.wait = false; return; }  // wait until everything is released
+    if (now - L.t0 < 400) return;
+    const bind = PadMap.detect(pad, L.base, LEARN[L.step][1] === 'a');
+    if (bind) { AudioEngine.click && AudioEngine.click(S.clickSound); learnNext(bind); }
+  }
 
   function rumble(kindName) {
     const p = activePad(), act = p && p.vibrationActuator; if (!act) return;
@@ -440,15 +557,27 @@
   function bindTools() {
     $$('[data-rum]', st.v).forEach(b => b.onclick = () => rumble(b.dataset.rum));
     const pw = $('#plRumPow'); pw.oninput = () => { $('#plRumPowV').textContent = pw.value + '%'; };
-    const dz = $('#plDz'); dz.oninput = () => setDz(+dz.value / 100);
-    $('#plDzReset').onclick = () => { setDz(0.1); $('#plCalNote').textContent = ''; };
+    $$('[data-dzs]', st.v).forEach(r => r.oninput = () => patchCal(c => { c[r.dataset.dzs].dz = +r.value / 100; }));
+    $('#plOuter').oninput = e => patchCal(c => { c.l.outer = c.r.outer = +e.target.value / 100; });
+    $('#plCurve').onchange = e => patchCal(c => { c.curve = e.target.value; });
+    $('#plDzReset').onclick = () => {
+      const p = activePad(); if (p) PadMap.saveCal(p, null);
+      S.padDzSet = !!(S.padCal && Object.keys(S.padCal).length); save(); applyDz(); st.rest = { l: [], r: [] };
+      $('#plCalNote').textContent = 'Bu kolun kalibrasyonu sıfırlandı (ölü bölge %10).';
+    };
     $('#plCal').onclick = () => {
       if (!activePad()) { toast('Önce bir kontrolcü bağla', 'warn'); return; }
-      st.cal = { end: performance.now() + 2500, max: 0 }; $('#plCal').disabled = true;
+      const z = () => ({ sx: 0, sy: 0, pts: [] });
+      st.cal = { phase: 1, end: performance.now() + 3000, n: 0, moved: false, l: z(), r: z() }; $('#plCal').disabled = true;
+      $('#plHealth').innerHTML = ''; $('#plHealth')._h = '';
     };
+    $('#plMapBtn').onclick = learnStart;
+    $('#plMapReset').onclick = () => { const p = activePad(); if (p) { PadMap.save(p, null); save(); st.sig = ''; toast('Tuş düzeni varsayılana döndü'); } };
+    $('#plLearnSkip').onclick = () => { if (st.learn) learnNext(null); };
+    $('#plLearnCancel').onclick = () => { st.learn = null; $('#plLearn').classList.add('hidden'); $$('#plCtrl .learn').forEach(e => e.classList.remove('learn')); };
   }
 
   /* a controller plugged in while the tab is open redraws immediately */
-  window.addEventListener('gamepaddisconnected', () => { if (st) st.sig = ''; });
-  window.addEventListener('gamepadconnected', () => { if (st) st.sig = ''; });
+  window.addEventListener('gamepaddisconnected', e => { gone.add(e.gamepad.index); if (st) { st.sig = ''; st.learn = null; } });
+  window.addEventListener('gamepadconnected', e => { gone.delete(e.gamepad.index); if (st) st.sig = ''; });
 })();

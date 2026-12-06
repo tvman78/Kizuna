@@ -1,7 +1,7 @@
 {
   "name": "kizuna",
   "productName": "Kizuna",
-  "version": "1.0.27",
+  "version": "1.0.28",
   "description": "Kizuna - PlayStation (PS1-PS5) game launcher",
   "author": "Tv Man & FKOAC",
   "license": "UNLICENSED",
@@ -37,6 +37,7 @@
       "ai.js",
       "updater.js",
       "services.js",
+      "llm.js",
       "app/**/*"
     ],
     "extraResources": [
