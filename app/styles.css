@@ -438,8 +438,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .ai-wrap { display: flex; flex-direction: column; flex: 1; min-height: 480px; overflow: hidden; }
 .ai-head { display: flex; gap: 14px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .ai-head > div { flex: 1; } .ai-head h1 { font-size: 1.4em; margin: 0; } .ai-head p { margin: 0; }
-.ai-av svg, .ai-av img { display: block; }
-img.kz-logo { display: block; flex: none; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.ai-av svg { display: block; }
 .ai-chips { padding: 0 18px; margin: 4px 0 8px; }
 .ai-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .ai-done { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
