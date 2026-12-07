@@ -1,7 +1,8 @@
 'use strict';
 /* Kizuna — static data | Made by: Tv Man & FKOAC */
 
-/* ---------- LOGO: the 3D app icon's emblem (emerald metal diamond, angular K, chrome katana) ----------
+/* ---------- LOGO: the original Kizuna logo (letter K + katana inside a diamond, black & pistachio green) in 3D ----------
+   Source: build/logo-source.svg (same geometry as the first flat logo, with metal, chrome and obsidian materials).
    A pre-rendered transparent PNG: the artwork uses lighting and texture filters that would be too heavy to
    draw live in every chat avatar. The name is kept so every caller stays the same; `u` is no longer needed. */
 function logoSVG(size = 120, u = 'a') { // eslint-disable-line no-unused-vars
@@ -308,6 +309,12 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
+  {
+    v: '1.0.31', date: '2026-12-07', title: 'Klasik logo, artık 3D',
+    items: [
+      ['💎', 'Tanıdık logo, yeni görünüm', 'Kizuna’nın ilk logosu geri döndü: aynı baklava, aynı K ve aynı katana; bu kez gerçekçi metal, krom bıçak ve derinlikle 3D. İkon ve uygulama içindeki logo birlikte güncellendi.']
+    ]
+  },
   {
     v: '1.0.30', date: '2026-12-06', title: 'Uygulama içinde yeni logo',
     items: [

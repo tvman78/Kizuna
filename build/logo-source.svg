@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="1024" height="1024">
+<defs>
+  <!-- pistachio green metal (the old logo's #93C572, now as polished anodised metal) -->
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f0ffd9"/><stop offset=".18" stop-color="#b9e394"/><stop offset=".38" stop-color="#7fb15c"/>
+    <stop offset=".52" stop-color="#a6d47f"/><stop offset=".7" stop-color="#5d8d40"/><stop offset="1" stop-color="#365a22"/>
+  </linearGradient>
+  <linearGradient id="metalV" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ecffd2"/><stop offset=".35" stop-color="#a9d884"/><stop offset=".55" stop-color="#6e9d4e"/>
+    <stop offset=".8" stop-color="#93C572"/><stop offset="1" stop-color="#3f6628"/>
+  </linearGradient>
+  <linearGradient id="barG" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#4c7a33"/><stop offset=".18" stop-color="#d9f5bb"/><stop offset=".4" stop-color="#a3d27c"/>
+    <stop offset=".72" stop-color="#7fb15c"/><stop offset="1" stop-color="#3a5f25"/>
+  </linearGradient>
+  <!-- black obsidian with a glossy reflection -->
+  <linearGradient id="obs" x1=".2" y1="0" x2=".8" y2="1">
+    <stop offset="0" stop-color="#1d2320"/><stop offset=".45" stop-color="#070909"/><stop offset="1" stop-color="#000"/>
+  </linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="faceGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#93C572" stop-opacity=".16"/><stop offset="1" stop-color="#93C572" stop-opacity="0"/>
+  </radialGradient>
+  <!-- chrome blade -->
+  <linearGradient id="chrome" x1="0" y1="86" x2="0" y2="104.5" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#eef4f7"/><stop offset=".46" stop-color="#9aa6ae"/>
+    <stop offset=".55" stop-color="#2d353b"/><stop offset=".66" stop-color="#d5dee4"/><stop offset=".86" stop-color="#848e96"/><stop offset="1" stop-color="#454d53"/>
+  </linearGradient>
+  <linearGradient id="bladeSide" x1="70" y1="0" x2="187" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".3" stop-color="#000" stop-opacity="0"/>
+    <stop offset=".85" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".45"/>
+  </linearGradient>
+  <radialGradient id="pommel" cx="35%" cy="30%" r="70%">
+    <stop offset="0" stop-color="#f4ffe6"/><stop offset=".35" stop-color="#a9d884"/><stop offset=".8" stop-color="#4e7a34"/><stop offset="1" stop-color="#2b4619"/>
+  </radialGradient>
+  <radialGradient id="glint" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffffff" stop-opacity=".6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </radialGradient>
+
+  <!-- bevel: specular light on the blurred alpha (height map) -->
+  <filter id="bevel" x="-15%" y="-15%" width="130%" height="130%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1" result="h"/>
+    <feSpecularLighting in="h" surfaceScale="3.6" specularConstant="1.45" specularExponent="18" lighting-color="#fbfff2" result="s">
+      <fePointLight x="30" y="-20" z="90"/>
+    </feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="si"/>
+    <feTurbulence type="fractalNoise" baseFrequency="2.2 .04" numOctaves="2" seed="3" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .28 0" result="g"/>
+    <feComposite in="g" in2="SourceAlpha" operator="in" result="gi"/>
+    <feBlend in="gi" in2="SourceGraphic" mode="overlay" result="t"/>
+    <feComposite in="t" in2="si" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>
+  </filter>
+  <filter id="bevelS" x="-10%" y="-60%" width="120%" height="220%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation=".45" result="h"/>
+    <feSpecularLighting in="h" surfaceScale="1.6" specularConstant="1.3" specularExponent="35" lighting-color="#fff" result="s">
+      <fePointLight x="150" y="40" z="70"/>
+    </feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="si"/>
+    <feComposite in="SourceGraphic" in2="si" operator="arithmetic" k1="0" k2="1" k3=".75" k4="0"/>
+  </filter>
+  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="b"/><feOffset in="b" dx=".8" dy="2" result="o"/>
+    <feColorMatrix in="o" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .85 0"/>
+  </filter>
+  <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="b"/><feOffset in="b" dx="0" dy="3" result="o"/>
+    <feColorMatrix in="o" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0"/>
+  </filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
+  <clipPath id="faceClip"><polygon points="100,6.5 193.5,100 100,193.5 6.5,100"/></clipPath>
+</defs>
+
+<!-- shadow of the whole emblem -->
+<polygon points="100,4 196,100 100,196 4,100" filter="url(#drop)"/>
+
+<!-- obsidian face -->
+<polygon points="100,4 196,100 100,196 4,100" fill="url(#obs)"/>
+<g clip-path="url(#faceClip)">
+  <polygon points="100,4 196,100 100,196 4,100" fill="url(#faceGlow)"/>
+  <path d="M4 100 L100 4 L196 100 Q100 70 4 100Z" fill="url(#gloss)"/>
+</g>
+<!-- inner engraved line (old: #93C572 at .35) -->
+<polygon points="100,17.6 182.4,100 100,182.4 17.6,100" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="1.4"/>
+<polygon points="100,17 183,100 100,183 17,100" fill="none" stroke="#93C572" stroke-opacity=".45" stroke-width="1.1"/>
+
+<!-- frame: the old 5-wide pistachio stroke as a bevelled metal band -->
+<polygon points="100,4 196,100 100,196 4,100" fill="none" stroke="#000" stroke-width="2" stroke-opacity=".6" transform="translate(0 .6)"/>
+<polygon points="100,4 196,100 100,196 4,100" fill="none" stroke="url(#metal)" stroke-width="5" filter="url(#bevel)"/>
+<path d="M4.6 99.4 L99.4 4.6" stroke="#f8ffee" stroke-width=".6" stroke-opacity=".85"/>
+<path d="M100.6 4.6 L195.4 99.4" stroke="#f8ffee" stroke-width=".45" stroke-opacity=".4"/>
+<g stroke="#fbfff2" stroke-opacity=".25" stroke-width=".25"><path d="M40 63 l6 -2"/><path d="M152 57 l3 4"/><path d="M60 152 l5 3"/><path d="M147 146 l-5 2"/></g>
+
+<!-- corner studs as metal pyramids (old: small #93C572 diamonds) -->
+<path d="M92,12 L100,4 L100,12 Z" fill="#f1ffdc"/><path d="M100,4 L108,12 L100,12 Z" fill="#b6e08f"/><path d="M108,12 L100,20 L100,12 Z" fill="#4f7d35"/><path d="M100,20 L92,12 L100,12 Z" fill="#7aa95a"/><path d="M92,12 L100,4 L108,12 L100,20 Z" fill="none" stroke="#2c4a1c" stroke-width=".5"/><path d="M180,100 L188,92 L188,100 Z" fill="#f1ffdc"/><path d="M188,92 L196,100 L188,100 Z" fill="#b6e08f"/><path d="M196,100 L188,108 L188,100 Z" fill="#4f7d35"/><path d="M188,108 L180,100 L188,100 Z" fill="#7aa95a"/><path d="M180,100 L188,92 L196,100 L188,108 Z" fill="none" stroke="#2c4a1c" stroke-width=".5"/><path d="M92,188 L100,180 L100,188 Z" fill="#f1ffdc"/><path d="M100,180 L108,188 L100,188 Z" fill="#b6e08f"/><path d="M108,188 L100,196 L100,188 Z" fill="#4f7d35"/><path d="M100,196 L92,188 L100,188 Z" fill="#7aa95a"/><path d="M92,188 L100,180 L108,188 L100,196 Z" fill="none" stroke="#2c4a1c" stroke-width=".5"/><path d="M4,100 L12,92 L12,100 Z" fill="#f1ffdc"/><path d="M12,92 L20,100 L12,100 Z" fill="#b6e08f"/><path d="M20,100 L12,108 L12,100 Z" fill="#4f7d35"/><path d="M12,108 L4,100 L12,100 Z" fill="#7aa95a"/><path d="M4,100 L12,92 L20,100 L12,108 Z" fill="none" stroke="#2c4a1c" stroke-width=".5"/>
+
+<!-- blade shadow on the face -->
+<path d="M70 98 Q132 89 187 95.5 Q183 100 176 101.5 Q128 103.5 70 107.5Z" fill="#000" opacity=".7" filter="url(#soft)"/>
+<!-- blade (same curve as the old logo), chrome + glow -->
+<g filter="url(#glow)">
+  <path d="M70 95.5 Q132 86 187 92.5 Q183 97 176 98.5 Q128 100.5 70 104.5Z" fill="url(#chrome)" filter="url(#bevelS)"/>
+</g>
+<path d="M70 95.5 Q132 86 187 92.5 Q183 97 176 98.5 Q128 100.5 70 104.5Z" fill="url(#bladeSide)"/>
+<path d="M71 95.8 Q132 86.4 186 92.6" stroke="#fff" stroke-width=".55" fill="none"/>
+<path d="M71 104.1 Q128 100.1 176 98.2" stroke="#dfe8ee" stroke-width=".4" fill="none" opacity=".8"/>
+<!-- the old logo's green line along the blade, now a glowing hamon -->
+<path d="M76 101 Q128 97 178 95.6" stroke="#93C572" stroke-width="1.6" fill="none" opacity=".35" filter="url(#soft)"/>
+<path d="M76 101 Q128 97 178 95.6" stroke="#c9f0a6" stroke-width=".9" fill="none" opacity=".9"/>
+<circle cx="185" cy="92.8" r="4.5" fill="url(#glint)" opacity=".75"/>
+<path d="M186 86.6 l.7 5.3 5.3 .7 -5.3 .7 -.7 5.3 -.7 -5.3 -5.3 -.7 5.3 -.7Z" fill="#fff" opacity=".9"/>
+
+<!-- habaki -->
+<rect x="63" y="96" width="7" height="8" fill="url(#metalV)" filter="url(#bevelS)"/>
+<!-- tsuba -->
+<ellipse cx="60.6" cy="100.8" rx="4.2" ry="13" fill="#000" opacity=".6" filter="url(#soft)"/>
+<ellipse cx="60" cy="100" rx="4.2" ry="13" fill="url(#obs)"/>
+<ellipse cx="60" cy="100" rx="4.2" ry="13" fill="none" stroke="url(#metalV)" stroke-width="2.6" filter="url(#bevelS)"/>
+<ellipse cx="59" cy="95" rx="1" ry="5" fill="#fff" opacity=".25"/>
+<!-- handle -->
+<rect x="22.6" y="96.6" width="35" height="9" rx="2" fill="#000" opacity=".6" filter="url(#soft)"/>
+<rect x="22" y="95.5" width="35" height="9" rx="2" fill="url(#obs)"/>
+<rect x="22" y="95.5" width="35" height="9" rx="2" fill="url(#gloss)"/>
+<rect x="22" y="95.5" width="35" height="9" rx="2" fill="none" stroke="url(#metalV)" stroke-width="1.5" filter="url(#bevelS)"/>
+<path d="M24 96.6l5 8 5-8 5 8 5-8 5 8 5-8" stroke="#000" stroke-width="1.6" fill="none" opacity=".7"/>
+<path d="M24 96l5 8 5-8 5 8 5-8 5 8 5-8" stroke="url(#metalV)" stroke-width="1.35" fill="none" stroke-linejoin="round" filter="url(#bevelS)"/>
+<!-- pommel -->
+<circle cx="19.5" cy="100" r="4" fill="url(#pommel)"/>
+<circle cx="18.3" cy="98.6" r="1" fill="#fff" opacity=".7"/>
+
+<!-- K: shadows on the face first -->
+<g filter="url(#shadow)">
+  <rect x="76" y="48" width="22" height="104"/>
+  <polygon points="98,90 140,46 168,46 118,98 98,98" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/>
+  <polygon points="98,102 118,102 170,154 142,154 98,111" stroke="#000" stroke-width="3.5" stroke-linejoin="round"/>
+</g>
+<!-- K bar: metal with the hollow slot of the old logo -->
+<rect x="76" y="48" width="22" height="104" fill="#000"/>
+<rect x="77" y="49" width="20" height="102" fill="url(#barG)" filter="url(#bevel)"/>
+<rect x="84" y="57" width="6" height="86" fill="#000"/>
+<rect x="84" y="57" width="6" height="86" fill="url(#obs)"/>
+<path d="M84.4 57.4 V142.6" stroke="#000" stroke-width=".9"/>
+<path d="M89.6 58 V142.6 H84.4" stroke="#e3f7cf" stroke-width=".45" fill="none" opacity=".7"/>
+<path d="M77.4 49.4 H96.6 M77.4 49.4 V150.6" stroke="#f8ffee" stroke-width=".5" fill="none" opacity=".9"/>
+<!-- K arms: obsidian with bevelled metal rims -->
+<polygon points="98,90 140,46 168,46 118,98 98,98" fill="url(#obs)"/>
+<polygon points="98,102 118,102 170,154 142,154 98,111" fill="url(#obs)"/>
+<polygon points="102,90 141.5,49 160,49" fill="url(#gloss)"/>
+<polygon points="98,90 140,46 168,46 118,98 98,98" fill="none" stroke="url(#metal)" stroke-width="3.5" stroke-linejoin="round" filter="url(#bevel)"/>
+<polygon points="98,102 118,102 170,154 142,154 98,111" fill="none" stroke="url(#metal)" stroke-width="3.5" stroke-linejoin="round" filter="url(#bevel)"/>
+<path d="M140.4 45 H167" stroke="#f8ffee" stroke-width=".5" opacity=".9"/>
+<path d="M146 50h14M150 150h12" stroke="#c9f0a6" stroke-width="2" opacity=".7"/>
+<path d="M146 49.6h14M150 149.6h12" stroke="#fff" stroke-width=".4" opacity=".6"/>
+
+</svg>
