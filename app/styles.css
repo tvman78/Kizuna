@@ -1220,3 +1220,13 @@ body:is([data-theme="japan"], [data-theme="hawaii"], [data-theme="noir"], [data-
 .gp-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .gp-row b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gp-row .icon-btn { width: 30px; height: 30px; }
 @media (max-width: 760px) { .mini-player { display: none; } .ai-tools { margin-left: 0; } .sys-box { grid-template-columns: 1fr; } }html body.kz-glass :is(.sec-h, .hist-day) { width: fit-content; padding: 4px 12px; border-radius: 8px; background: color-mix(in srgb, var(--panel-solid) var(--glass-pct, 82%), transparent); }
+/* v1.0.34: narrow windows — the search field keeps its room, the mini player shrinks first; AI header wraps */
+.search { min-width: 240px; }
+.mini-player { flex: 0 1 auto; min-width: 0; }
+.mp-name { min-width: 0; }
+@media (max-width: 1280px) { .mp-name { max-width: 110px; } }
+@media (max-width: 1150px) { .mp-name { display: none; } }
+@media (max-width: 960px) { .mini-player { display: none; } }
+.ai-head { flex-wrap: wrap; }
+.ai-head > div { min-width: 220px; }
+@media (max-width: 1200px) { .ai-head .ai-tools { order: 5; flex-basis: 100%; margin-left: 0; } }

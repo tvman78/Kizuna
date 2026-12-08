@@ -330,6 +330,13 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.34', date: '2026-12-08', title: 'Küçük pencere düzeltmeleri',
+    items: [
+      ['🔎', 'Arama çubuğu her zaman görünür', 'Küçük pencerelerde mini müzik oynatıcı arama çubuğunu sıkıştırıyordu. Artık önce oynatıcı küçülür, arama çubuğu yerinde kalır.'],
+      ['🤖', 'Yapay Zeka başlığı', 'Kapak eşleştir ve Ayar asistanı düğmeleri dar pencerede alt satıra geçer; başlık ve açıklama ezilmez.']
+    ]
+  },
+  {
     v: '1.0.33', date: '2026-12-08', title: 'Oyun profilleri ve daha dolu sekmeler',
     items: [
       ['⚙️', 'Oyun bazlı profiller', 'Her oyun için çözünürlük ölçeği, CRT / Scanline ya da keskinleştirme filtresi, en-boy oranı ve kontrolcü düzeni kaydedilir; oyun başlarken PS1 ve PS2 emülatörüne otomatik uygulanır.'],
