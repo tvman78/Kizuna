@@ -78,7 +78,23 @@ ipcMain.handle('pick-folder', async () => {
 ipcMain.handle('open-external', (e, url) => {
   if (typeof url === 'string' && (/^https:\/\//i.test(url) || /^steam:\/\/(store|install|run|openurl)\//i.test(url))) shell.openExternal(url);
 });
-ipcMain.handle('fullscreen', (e, on) => { if (win) win.setFullScreen(on === undefined ? !win.isFullScreen() : !!on); return win ? win.isFullScreen() : false; });
+/* "Open file location" for a library game: only selects an existing file in Explorer, never runs it */
+ipcMain.handle('reveal-path', (e, p) => {
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !fs.existsSync(p)) return false;
+  shell.showItemInFolder(p); return true;
+});
+/* Hardware summary for the AI settings assistant (stays on this computer) */
+ipcMain.handle('sys-info', async () => {
+  const os = require('os');
+  let gpu = '';
+  try {
+    const g = await app.getGPUInfo('complete');
+    gpu = (g.auxAttributes && g.auxAttributes.glRenderer) || '';
+    if (!gpu && g.gpuDevice) { const d = g.gpuDevice.find(x => x.active) || g.gpuDevice[0]; gpu = d ? (d.deviceString || d.driverVendor || '') : ''; }
+  } catch {}
+  return { ram: os.totalmem(), cores: os.cpus().length, cpu: (os.cpus()[0] || {}).model || '', gpu };
+});
+ipcMain.handle('fullscreen',(e, on) => { if (win) win.setFullScreen(on === undefined ? !win.isFullScreen() : !!on); return win ? win.isFullScreen() : false; });
 
 /* ---------- Game folder scanning ---------- */
 const EXT_GUESS = { cue: 'ps1', pbp: 'ps1', m3u: 'ps1', chd: 'ps1', iso: 'ps2', cso: 'ps2' };
@@ -123,14 +139,14 @@ function buildArgs(c, game, fullscreen) {
 }
 ipcMain.handle('launch', async (e, o) => {
   try {
-    const { consoleId, emulator, game, fullscreen, scale, vsync, deadzone } = o || {};
+    const { consoleId, emulator, game, fullscreen, scale, vsync, deadzone, profile } = o || {};
     if (!['ps1', 'ps2', 'ps3', 'ps4'].includes(consoleId)) return { ok: false, error: 'Desteklenmeyen konsol.' };
     if (typeof emulator !== 'string' || !fs.existsSync(emulator) ||
         (process.platform === 'win32' && !emulator.toLowerCase().endsWith('.exe')))
       return { ok: false, error: 'Emülatör bulunamadı. Ayarlar › Emülatörler bölümünden .exe dosyasını seç.' };
     if (typeof game !== 'string' || !fs.existsSync(game))
       return { ok: false, error: 'Oyun dosyası bulunamadı (taşınmış veya silinmiş olabilir).' };
-    const prep = await prepareLaunch(consoleId, emulator, game, scale, vsync !== false, deadzone);
+    const prep = await prepareLaunch(consoleId, emulator, game, scale, vsync !== false, deadzone, profile);
     if (!prep.ok) return prep;
     const child = spawn(emulator, buildArgs(consoleId, prep.game, !!fullscreen), {
       cwd: path.dirname(emulator), detached: true, stdio: 'ignore'

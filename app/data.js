@@ -330,6 +330,19 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.33', date: '2026-12-08', title: 'Oyun profilleri ve daha dolu sekmeler',
+    items: [
+      ['⚙️', 'Oyun bazlı profiller', 'Her oyun için çözünürlük ölçeği, CRT / Scanline ya da keskinleştirme filtresi, en-boy oranı ve kontrolcü düzeni kaydedilir; oyun başlarken PS1 ve PS2 emülatörüne otomatik uygulanır.'],
+      ['🎮', 'Daha akıllı kütüphane', 'Kartlarda bölge (PAL / NTSC-U / NTSC-J), oynama süresi ve emülatör durumu görünür. Sağ tık ya da ⋯ ile oyunu başlat, ayarlarını aç, kayıt klasörünü ya da dosya konumunu aç, favorilere ekle.'],
+      ['🟢', 'Emülatör durumu', 'Kütüphanenin üstünde hangi emülatörün bağlı olduğu görünür; eksikse tek tıkla kurar ya da .exe seçersin. Boş kütüphanede desteklenen dosya türleri listelenir.'],
+      ['🔎', 'Filtreler', 'Kütüphanede konsol, bölge ve emülatör durumuna; Oyunlar’da tür ve uyumluluğa göre filtrele ve ara.'],
+      ['⭐', 'Kaydedilenler ve Geçmiş', 'Favori oyunlar, favori müzikler ve sabitlenmiş profiller bir arada. Geçmiş’te son oynanan oyunlar tarih ve süreleriyle, en çok oynadıkların en üstte.'],
+      ['🎵', 'Çalma listeleri ve OST', 'Kendi çalma listelerini oluştur, oyunlarının müziklerini ekle; üst çubuktaki mini oynatıcıyla her sekmeden kontrol et.'],
+      ['🤖', 'Yapay zekâ araçları', 'Kapak ve bilgi eşleştirme ile bilgisayarına göre önerilen görüntü ayarlarını veren ayar asistanı. Kontrolcü sekmesinde oyun bazlı tuş profilleri.'],
+      ['👓', 'Daha okunaklı arayüz', 'Paneller arka plan üzerinde daha koyu; Ayarlar › Arka plan’dan koyuluğu ayarlayabilirsin. Aktif menü sekmesi parlak bir çizgiyle vurgulanır.']
+    ]
+  },
+  {
     v: '1.0.32', date: '2026-12-07', title: 'İlk logoya dönüş',
     items: [
       ['↩️', 'Orijinal logo geri geldi', 'Kizuna’nın ilk logosu (siyah ve fıstık yeşili baklava, K harfi ve katana) uygulama ikonunda ve uygulamanın içinde yeniden kullanılıyor.']

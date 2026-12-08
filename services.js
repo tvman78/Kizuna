@@ -261,7 +261,7 @@ function filesIn(dir, re, depth = 2) {
 function rewriteLines(file, fn) {
   let txt; try { txt = fs.readFileSync(file, 'utf8'); } catch { return; }
   const eol = txt.includes('\r\n') ? '\r\n' : '\n', ctx = {};
-  const out = txt.split(/\r?\n/).map(l => fn(l, ctx)).join(eol);
+  const out = txt.split(/\r?\n/).map(l => fn(l, ctx)).filter(l => l !== null).join(eol); // null drops the line
   if (out !== txt) fs.writeFileSync(file, out);
 }
 /* dz: one value for both sticks, or { l, r } per stick (the Controller tab measures each stick separately).
@@ -353,7 +353,80 @@ function ensureControls(id, file) {
       ['ToggleFullscreen', ps1 ? 'Keyboard/F11' : 'Keyboard/Alt & Keyboard/Return']], new Set(['OpenPauseMenu', 'ToggleFullscreen']));
   } catch {}
 }
-async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone) {
+/* ---------- Per-game profiles (aspect ratio, screen filter, button layout) ----------
+   Keys come from the emulators' sources: DuckStation [Display] AspectRatio / [PostProcessing] (shaders
+   resources/shaders/crt-lottes.glsl, simple-sharpen.glsl); PCSX2 [EmuCore/GS] AspectRatio, TVShader
+   (PresentShader: 0 none … 5 Lottes CRT), CASMode (1 = sharpen only).
+   The values a profile overrides are remembered in kizuna-profile.json and put back for the next game that
+   has no profile, so one game's profile never leaks into another. A filter the user picked in the emulator
+   itself (another shader / TV filter) is never replaced. */
+const PROFILE_MAP = {
+  ps1: { ini: b => path.join(b, 'settings.ini'), aspect: { auto: 'Auto (Game Native)', '4:3': '4:3', '16:9': '16:9', stretch: 'Stretch To Fill' } },
+  ps2: { ini: b => path.join(b, 'inis', 'PCSX2.ini'), aspect: { auto: 'Auto 4:3/3:2', '4:3': '4:3', '16:9': '16:9', stretch: 'Stretch' } }
+};
+function removeIniKey(file, sec, key) {
+  let inSec = false;
+  rewriteLines(file, l => {
+    const h = l.match(/^\s*\[(.+)\]\s*$/); if (h) { inSec = h[1] === sec; return l; }
+    return inSec && new RegExp('^\\s*' + key.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '\\s*=').test(l) ? null : l;
+  });
+}
+function profilePatches(id, ini, p) {
+  const out = {}, put = (sec, k, v) => { (out[sec] ||= {})[k] = v; };
+  const map = PROFILE_MAP[id];
+  if (p.aspect && map.aspect[p.aspect]) put(id === 'ps1' ? 'Display' : 'EmuCore/GS', 'AspectRatio', map.aspect[p.aspect]);
+  if (id === 'ps1') {
+    const ours = ['', 'crt-lottes', 'simple-sharpen'], cur = iniValue(ini, 'PostProcessing/Stage1', 'ShaderName');
+    const count = +iniValue(ini, 'PostProcessing', 'StageCount') || 0;
+    if (count <= 1 && ours.includes(cur)) {
+      const sh = { crt: 'crt-lottes', sharp: 'simple-sharpen' }[p.filter];
+      if (sh) { put('PostProcessing', 'Enabled', 'true'); put('PostProcessing', 'StageCount', 1); put('PostProcessing/Stage1', 'ShaderName', sh); put('PostProcessing/Stage1', 'StageEnabled', 'true'); }
+      else if (cur) put('PostProcessing', 'Enabled', 'false');
+    }
+  } else {
+    const tv = iniValue(ini, 'EmuCore/GS', 'TVShader'), cas = iniValue(ini, 'EmuCore/GS', 'CASMode');
+    if (['', '0', '5'].includes(tv)) put('EmuCore/GS', 'TVShader', p.filter === 'crt' ? 5 : 0);
+    if (['', '0', '1'].includes(cas)) put('EmuCore/GS', 'CASMode', p.filter === 'sharp' ? 1 : 0);
+  }
+  return out;
+}
+function applyProfile(id, base, prof) {
+  if (!PROFILE_MAP[id]) return;
+  const ini = PROFILE_MAP[id].ini(base), markFile = path.join(base, 'kizuna-profile.json');
+  try {
+    // 1) put back what the previous game's profile changed
+    const old = readJson(markFile, {}); // { "sec\tkey": original value, or null when the key did not exist }
+    if (Object.keys(old).length) {
+      const back = {};
+      for (const [mk, v] of Object.entries(old)) { const [sec, k] = mk.split('\t'); if (v == null) removeIniKey(ini, sec, k); else (back[sec] ||= {})[k] = v; }
+      if (Object.keys(back).length) patchIni(ini, back);
+      fs.unlinkSync(markFile);
+    }
+    if (!prof) return;
+    // 2) apply this game's profile, remembering the values it replaces
+    const patches = profilePatches(id, ini, prof), mark = {};
+    for (const [sec, kv] of Object.entries(patches)) for (const k of Object.keys(kv)) mark[sec + '\t' + k] = iniValue(ini, sec, k) || null;
+    if (!Object.keys(mark).length) return;
+    patchIni(ini, patches);
+    fs.writeFileSync(markFile, JSON.stringify(mark));
+  } catch {}
+}
+/* Button layout: "swap" exchanges ✕ and ○ on the controller (Japanese-style confirm). Only the controller
+   bindings Kizuna wrote itself are switched; a mapping the user changed in the emulator stays as it is. */
+function applyLayout(id, base, layout) {
+  if (!PROFILE_MAP[id]) return;
+  const [south, east] = id === 'ps1' ? ['A', 'B'] : ['FaceSouth', 'FaceEast'];
+  const want = { Cross: layout === 'swap' ? east : south, Circle: layout === 'swap' ? south : east };
+  let inPad = false;
+  try {
+    rewriteLines(PROFILE_MAP[id].ini(base), l => {
+      const h = l.match(/^\s*\[(.+)\]\s*$/); if (h) { inPad = h[1] === 'Pad1'; return l; }
+      const m = inPad && l.match(/^\s*(Cross|Circle)\s*=\s*SDL-0\/(\w+)\s*$/);
+      return m && (m[2] === south || m[2] === east) ? `${m[1]} = SDL-0/${want[m[1]]}` : l;
+    });
+  } catch {}
+}
+async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone, profile) {
   let target = game;
   if ((id === 'ps1' || id === 'ps2') && /\.bin$/i.test(game)) target = pairedCue(game);
   if (id === 'ps3' && !/(^|[\\/])eboot\.bin$|\.(iso|self|elf)$/i.test(game))
@@ -385,6 +458,9 @@ async function prepareLaunch(id, emulator, game, scale, vsync = true, deadzone) 
       return { ok: false, code: 'firmware', error: 'RPCS3 için PS3 sistem yazılımı kurulu değil.' };
   } else if (id === 'ps4') await initShadPs4(emulator);
   if (deadzone != null) applyDeadzone(id, base, deadzone);
+  const prof = profile && typeof profile === 'object' ? profile : null;
+  applyProfile(id, base, prof && (prof.aspect || prof.filter) ? prof : null);
+  applyLayout(id, base, prof && prof.layout);
   return { ok: true, game: target };
 }
 
@@ -490,6 +566,21 @@ function registerServices(getWin) {
     const info = readJson(path.join(emuDir(id), 'kizuna.json'), null);
     if (!info || !fs.existsSync(info.path)) return false;
     spawn(info.path, [], { cwd: path.dirname(info.path), detached: true, stdio: 'ignore' }).unref(); return true;
+  });
+
+  /* Save-data folder of an emulator (Kizuna's copy or the .exe the user linked); falls back to the emulator's folder */
+  ipcMain.handle('emu-saves', (e, id, exe) => {
+    if (!EMUS[id] || typeof exe !== 'string' || !/\.exe$/i.test(exe) || !fs.existsSync(exe)) return { ok: false, error: 'Emülatör bulunamadı.' };
+    const base = path.dirname(exe), docs = app.getPath('documents'), roam = app.getPath('appData');
+    const cand = {
+      ps1: [path.join(base, 'memcards'), path.join(docs, 'DuckStation', 'memcards')],
+      ps2: [path.join(base, 'memcards'), path.join(docs, 'PCSX2', 'memcards')],
+      ps3: [path.join(base, 'dev_hdd0', 'home', '00000001', 'savedata')],
+      ps4: [path.join(base, 'user', 'savedata'), path.join(roam, 'shadPS4', 'savedata')]
+    }[id];
+    const dir = cand.find(d => fs.existsSync(d));
+    shell.openPath(dir || base);
+    return { ok: true, found: !!dir, path: dir || base };
   });
 
   ipcMain.handle('emu-firmware', async () => {

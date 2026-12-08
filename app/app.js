@@ -30,7 +30,8 @@ const DEFAULTS = {
   friends: [], requestsIn: [], requestsOut: [], blocked: [], reports: [],
   chats: {}, unread: {}, lastChat: '', aiChat: [], aiWarned: false,
   bg: '', bgType: '', bgDim: 0.55, userTracks: [], rail: true, musicRepeat: 'all',
-  micId: '', spkId: '', seenVersion: '', padNav: true, themeSound: true, themeSoundVol: 0.7, padDeadzone: 0.1, padCal: null, padMaps: {}
+  micId: '', spkId: '', seenVersion: '', padNav: true, themeSound: true, themeSoundVol: 0.7, padDeadzone: 0.1, padCal: null, padMaps: {},
+  gameProfiles: {}, favGames: [], favTracks: [], sessions: [], playlists: [], uiGlass: 0.82
 };
 function deepMerge(a, b) {
   for (const k in b) {
@@ -172,7 +173,7 @@ function applyAppearance() {
   $$('[data-i18n-ph]').forEach(el => { el.placeholder = T(el.dataset.i18nPh); });
   const chip = $('#eraChip'); if (chip) chip.innerHTML = `<b>${S.year}</b> ${ERA_NAMES[eraFor(S.year)]}`;
   ThemeFX.set(S.theme, !!S.bg);
-  applyBg();
+  applyBg(); applyGlass();
   syncThemeSound();
   if (typeof I18n !== 'undefined') I18n.apply();
 }
@@ -738,7 +739,7 @@ async function installFirmware() {
 }
 function bindEmuEvents() {
   if (!api || !api.emu) return;
-  if (api.onGameExit) api.onGameExit(() => GameMode.exit());
+  if (api.onGameExit) api.onGameExit(() => { GameMode.exit(); PlayClock.stop(); });
   api.emu.status().then(st => {
     emuInfo = Object.fromEntries(Object.entries(st).filter(([, v]) => v));
     let ch = false;
@@ -768,6 +769,7 @@ function bindKeys(root) {
 }
 function onKeyChange(k, v) {
   if (['font', 'fontSize', 'accent', 'lang', 'bgDim'].includes(k)) applyAppearance();
+  if (k === 'uiGlass') applyGlass();
   if (k === 'privacy.hideJoin' && current === 'profile') go('profile');
   if (k === 'musicVol') AudioEngine.setMusicVol(v);
   if (k === 'sfxVol') { AudioEngine.setSfxVol(v); AudioEngine.click(S.clickSound); }
@@ -814,7 +816,7 @@ function showApp(first) {
   $('#padBtn').onclick = padCheck;
   $('#voiceBtn').onclick = startVoice;
   $('#voiceBtn').oncontextmenu = e => { e.preventDefault(); typedCommand(); };
-  bindSearch();
+  bindSearch(); initMini();
   updateMe(); applyAppearance();
   go(first ? 'catalog' : 'library');
   if (S.autoMusic && !Music.playing) Music.play(Music.defaultId());
@@ -832,6 +834,8 @@ function go(id, arg) {
   if (navIc) { navIc.classList.remove('ic-pop'); void navIc.getBoundingClientRect(); navIc.classList.add('ic-pop'); navIc.addEventListener('animationend', () => navIc.classList.remove('ic-pop'), { once: true }); }
   const v = $('#view'); v.className = 'view-' + id; v.innerHTML = '';
   VIEWS[id](v, arg);
+  if (VIEW_EXTRAS[id]) VIEW_EXTRAS[id](v, arg);
+  closeLibMenu(); updateMini();
   cloudify(v); hydrate(v); v.scrollTop = 0;
   v.classList.remove('in'); void v.offsetWidth; v.classList.add('in');
   syncWallBtn();
@@ -1191,6 +1195,7 @@ function handleCommand(raw, pre, quiet) {
 
 /* ======================= VIEWS ======================= */
 const VIEWS = {};
+const VIEW_EXTRAS = {}; // optional additions drawn after a view (library-plus.js)
 const head = (title, sub, actions = '') => `<div class="view-head"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="head-actions">${actions}</div></div>`;
 const empty = (ic, t, d, act = '') => `<div class="empty"><div class="empty-ic">${ic}</div><h3>${t}</h3><p class="muted">${d}</p>${act}</div>`;
 
@@ -1198,11 +1203,13 @@ const empty = (ic, t, d, act = '') => `<div class="empty"><div class="empty-ic">
 VIEWS.library = v => {
   v.innerHTML = head(T('nav.library'), MOBILE ? 'Telefonuna eklediğin oyunlar. PS1 oyunları Kizuna’nın içinde oynanır.' : 'Bilgisayarındaki kendi oyun kopyaların. Oynamak için ilgili emülatör bağlı olmalı.',
     `<button class="btn primary" id="addGameBtn" data-tip="Kendi oyun dosyanı (ISO, CUE, CHD, PBP, EBOOT.BIN) ekle">${icon('plus', 18)} Oyun Ekle</button>${window.KZ_MOBILE ? '' : `<button class="btn ghost" id="scanBtn" data-tip="Oyun klasörünü tara">${icon('folder', 18)} Klasörü Tara</button>`}`)
+    + (S.library.length ? emuStripHTML() : '')
     + `<div id="scanBox"></div>`
-    + (S.library.length ? `<div class="game-grid">${S.library.map(libCard).join('')}</div>`
-      : empty('🎮', 'Kütüphanen boş', MOBILE ? 'Oyun Ekle ile telefonundaki PS1 oyun dosyanı ekleyebilirsin.' : 'Oyunlar bölümünden bir oyun seçip kendi dosyanı ekleyebilir ya da oyun klasörünü taratabilirsin.', `<button class="btn primary" data-go="catalog">Oyunlara göz at ›</button>`));
+    + (S.library.length ? libFilterHTML() + `<div class="game-grid" id="libGrid"></div>`
+      : `<div class="empty lib-empty">${empty('🎮', 'Kütüphanen boş', MOBILE ? 'Oyun Ekle ile telefonundaki PS1 oyun dosyanı ekleyebilirsin.' : 'Oyunlar bölümünden bir oyun seçip kendi dosyanı ekleyebilir ya da oyun klasörünü taratabilirsin.', `<button class="btn primary" data-go="catalog">Oyunlara göz at ›</button>`).replace(/^<div class="empty">|<\/div>$/g, '')}${quickStartHTML()}</div>`);
   $('#addGameBtn').onclick = () => addGameModal();
   const sb = $('#scanBtn'); if (sb) sb.onclick = () => scanAndOffer($('#scanBox'));
+  bindLibFilters(v);
   requestLibCovers();
 };
 /* Cover art for library games: the matching catalog game's cover, or a Wikipedia search by the game's name */
@@ -1239,12 +1246,8 @@ function requestLibCovers() {
     $$('[data-cover]').forEach(el => { if (!el.querySelector('.cv-img') && COVERS[el.dataset.cover]) el.insertAdjacentHTML('afterbegin', coverImg(el.dataset.cover)); });
   }).catch(() => {});
 }
-function libCard(g) {
-  const c = CONSOLES[g.console], cid = libCoverId(g);
-  return `<article class="gcard lib"><div class="cover ${COVERS[cid] ? 'has-img' : ''}" data-cover="${esc(cid)}" style="${coverStyle(g.title)}">${coverImg(cid)}${coverInner(g.title, g.console)}<button class="play-fab" data-play="${g.id}" data-tip="${T('play')}">${icon('play', 26)}</button></div>
-  <div class="gbody"><h4 title="${esc(g.title)}">${esc(g.title)}</h4><p>${c.short} · ${g.plays || 0} kez oynandı</p><p class="path" title="${esc(g.path)}">${esc(g.path)}</p>
-  <div class="gact"><button class="btn sm primary" data-play="${g.id}">${icon('play', 14)} ${T('play')}</button><button class="btn sm ghost" data-del="${g.id}" data-tip="Kütüphaneden kaldır (dosyan silinmez)">${icon('x', 14)}</button></div></div></article>`;
-}
+/* Library card: cover, region, play time, emulator state, favorite and quick actions (library-plus.js) */
+const libCard = g => libCardPlus(g);
 function addGameModal(catalogId) {
   const g = catalogId && GAMES.find(x => x.id === catalogId);
   openModal(`<h2>${icon('plus', 22)} Oyun ekle</h2><p class="muted">Kendi diskinden ya da dijital kopyandan aldığın oyun yedeğini seç. Kizuna dosyayı taşımaz; sadece yerini hatırlar.</p>
@@ -1284,7 +1287,7 @@ const PSX = {
   },
   close() {
     const fr = $('#psxFrame'); if (!fr) return;
-    fr.remove(); document.body.classList.remove('psx-on'); GameMode.exit();
+    fr.remove(); document.body.classList.remove('psx-on'); GameMode.exit(); PlayClock.stop();
     try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch {}
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -1339,7 +1342,7 @@ async function launch(g) {
   const c = CONSOLES[g.console];
   if (MOBILE) {
     if (g.console !== 'ps1') return toast(`${c.short} oyunları telefonda çalışmıyor — bilgisayardaki Kizuna’da oynayabilirsin.`, 'warn', 5000);
-    PSX.open(g);
+    PSX.open(g); PlayClock.start(g);
     g.plays = (g.plays || 0) + 1; g.lastPlayed = Date.now();
     S.played = [g.title, ...S.played.filter(x => x !== g.title)].slice(0, 50);
     log(`Oynandı: ${g.title} (${c.short})`); save();
@@ -1347,16 +1350,18 @@ async function launch(g) {
   }
   if (!api) return toast('Oyun başlatma yalnızca Kizuna masaüstü uygulamasında çalışır', 'warn');
   const emu = S.emulators[g.console];
-  if (!emu) { toast(`${c.emu} bağlı değil — önce Ayarlar › Emülatörler'den bağla`, 'warn'); return go('settings', 'emu'); }
+  if (!emu) { toast(`${c.emu} bağlı değil — tek tıkla kur ya da .exe seç`, 'warn'); return emuFixModal(g.console); }
   toast(`🚀 <b>${esc(g.title)}</b> başlatılıyor...`);
   GameMode.enter(); // Kizuna's music, sounds and ambience pause while the game runs
-  const r = await api.launch({ consoleId: g.console, emulator: emu, game: g.path, fullscreen: S.graphics.fullscreen, scale: S.graphics.scale, vsync: S.graphics.vsync !== false, deadzone: padDzForEmu() });
+  const ls = launchSettings(g), t0 = Date.now(); // this game's own profile, else the general settings
+  const r = await api.launch({ consoleId: g.console, emulator: emu, game: g.path, fullscreen: S.graphics.fullscreen, scale: ls.scale, vsync: S.graphics.vsync !== false, deadzone: ls.deadzone, profile: ls.profile });
   if (!r.ok) {
     if (!r.exited) GameMode.exit(); // if the emulator started and closed, its game-exit event already ended game mode
     if (r.code === 'bios') { api.emu.open(g.console, 'bios'); go('settings', 'emu'); return toast('📁 ' + esc(r.error), 'warn', 8000); }
     if (r.code === 'firmware') return firmwareModal(c);
     return toast(esc(r.error), 'err', 7000);
   }
+  PlayClock.start(g, t0);
   g.plays = (g.plays || 0) + 1; g.lastPlayed = Date.now();
   S.played = [g.title, ...S.played.filter(x => x !== g.title)].slice(0, 50);
   log(`Oynandı: ${g.title} (${c.short})`); save();
@@ -1372,7 +1377,8 @@ VIEWS.catalog = v => {
   v.innerHTML = head(T('nav.catalog'), MOBILE ? 'PS1’den PS5’e efsane oyunlar. Telefonda PS1 oyunları Kizuna’nın içinde, ekrandaki PlayStation tuşlarıyla oynanır.' : 'PS1’den PS5’e efsane oyunlar. Emülatörler tek tıkla Kizuna’ya kurulur; İndir butonu her zaman resmi ve güvenli kaynağı kullanır.')
     + `<div class="tabs">${['all', ...EMU_ORDER].map(k => `<button class="tab ${catFilter === k ? 'on' : ''}" data-cf="${k}">${k === 'all' ? 'Tümü' : `<span class="tab-art">${consoleArt(k, 22)}</span>` + CONSOLES[k].short}<small>${k === 'all' ? GAMES.length : GAMES.filter(g => g.c === k).length}</small></button>`).join('')}</div>`
     + (c ? `<div class="con-strip panel c-${catFilter}"><span class="cs-art">${consoleArt(catFilter, 54)}</span><div><b>${c.name} <small class="muted">(${c.year})</small></b><small>${c.emu ? `Emülatör: ${c.emu} · ${c.status}` : c.status} — ${c.note}</small></div>${c.emu ? (inst ? `<span class="emu-ok">✓ ${c.emu} kurulu</span>` : `<button class="btn sm primary" id="csInstall">${icon('download', 14)} ${c.emu}’u Kizuna’ya kur</button>`) : ''}</div>` : '')
-    + `<div class="game-grid">${list.map(gameCard).join('')}</div>`;
+    + catFilterHTML() + `<div class="game-grid" id="catGrid"></div>`;
+  bindCatFilters(v, list);
   $$('[data-cf]', v).forEach(b => b.onclick = () => { catFilter = b.dataset.cf; go('catalog'); });
   const ci = $('#csInstall', v); if (ci) ci.onclick = async () => { await installEmu(catFilter); if (current === 'catalog') go('catalog'); };
 };
@@ -1445,25 +1451,12 @@ $('#view').addEventListener('click', e => {
   if (d.add) return addGameModal(d.add);
   if (d.save) { toggleSave(d.save); return go(current); }
   if (d.play) { const g = S.library.find(x => x.id === d.play); if (g) launch(g); return; }
-  if (d.del) { const g = S.library.find(x => x.id === d.del); S.library = S.library.filter(x => x.id !== d.del); save(); if (g) toast(`${esc(g.title)} kütüphaneden kaldırıldı (dosyan silinmedi)`); return go('library'); }
+  if (d.del) return libAction(d.del, 'del');
   if (d.game) return openGame(d.game);
   if (d.go) return go(d.go);
 });
 
-/* ---------- Saved / History ---------- */
-VIEWS.saved = v => {
-  const list = S.saved.map(id => GAMES.find(g => g.id === id)).filter(Boolean);
-  v.innerHTML = head(T('nav.saved'), 'Daha sonra oynamak için kaydettiğin oyunlar.')
-    + (list.length ? `<div class="game-grid">${list.map(gameCard).join('')}</div>` : empty('⭐', 'Henüz kayıt yok', 'Oyun kartlarındaki yer imi ikonuna basarak oyunları buraya kaydet.', `<button class="btn primary" data-go="catalog">Oyunlara göz at ›</button>`));
-};
-VIEWS.history = v => {
-  const groups = {};
-  S.history.forEach(h => { const k = fmtDate(h.t); (groups[k] ||= []).push(h); });
-  v.innerHTML = head(T('nav.history'), 'Kizuna’daki son etkinliklerin.', S.history.length ? `<button class="btn ghost" id="clrHist">Geçmişi temizle</button>` : '')
-    + (S.history.length ? Object.entries(groups).map(([d, hs]) => `<h3 class="hist-day">${d}</h3><div class="hist panel">${hs.map(h => `<div class="hist-it"><time>${fmtTime(h.t)}</time><span>${esc(h.text)}</span></div>`).join('')}</div>`).join('')
-      : empty('🕒', 'Geçmiş boş', 'Oyun oynadıkça, eklediğinde ve kaydettiğinde burada görünür.'));
-  const c = $('#clrHist'); if (c) c.onclick = () => { S.history = []; save(); go('history'); };
-};
+/* ---------- Saved / History: library-plus.js (favorites, pinned profiles, play sessions) ---------- */
 
 /* ---------- Profile (mine) ---------- */
 let pfEdit = false;
@@ -1820,10 +1813,13 @@ function actionLabel(a) {
 /* Repeat modes: off = stop when the playlist ends · all = loop the whole playlist · one = loop the current track */
 const REPEAT = { off: ['Tekrar kapalı — liste bitince durur', ''], all: ['Tümünü tekrarla — liste bitince başa döner', ''], one: ['Tek parçayı tekrarla — bu şarkı sürekli döner', '1'] };
 const Music = {
-  cur: null, playing: false,
-  all() { return [...TRACKS.map(t => ({ id: t.id, name: t.name, mood: t.mood, style: t.style })), ...S.userTracks.map(t => ({ id: t.id, name: t.name, mood: 'Bilgisayarımdan', user: true }))]; },
+  cur: null, playing: false, queue: null, queueId: null, // queue: the playlist being played (track ids)
+  all() { return [...TRACKS.map(t => ({ id: t.id, name: t.name, mood: t.mood, style: t.style })), ...S.userTracks.map(t => { const g = t.gameId && S.library.find(l => l.id === t.gameId); return { id: t.id, name: t.name, mood: t.gameId ? (g ? g.title : 'Oyun') + ' · OST' : 'Bilgisayarımdan', user: true }; })]; },
+  list() { const all = this.all(); if (this.queue) { const q = this.queue.map(id => all.find(t => t.id === id)).filter(Boolean); if (q.length) return q; } return all; },
+  playList(p) { this.queue = [...p.ids]; this.queueId = p.id; const first = this.list()[0]; if (first) this.play(first.id, true); },
   defaultId() { const st = { rock: 'katana', drama: 'kara', relax: 'sakura' }[S.musicStyle]; return st || pick(TRACKS).id; },
-  async play(id) {
+  async play(id, inQueue) {
+    if (!inQueue && this.queue && !this.queue.includes(id)) this.queue = this.queueId = null; // a track outside the playlist ends it
     AudioEngine.setMusicVol(S.musicVol);
     const tr = TRACKS.find(t => t.id === id);
     if (tr) AudioEngine.playSynth(tr, () => this.ended());
@@ -1836,30 +1832,33 @@ const Music = {
   },
   ended() {
     if (!this.playing) return;
-    const mode = S.musicRepeat || 'all', l = this.all(), i = l.findIndex(t => t.id === this.cur);
-    if (mode === 'one') return this.play(this.cur);
+    const mode = S.musicRepeat || 'all', l = this.list(), i = l.findIndex(t => t.id === this.cur);
+    if (mode === 'one') return this.play(this.cur, true);
     if (i === l.length - 1 && mode === 'off') { this.playing = false; this.ui(); return; }
-    this.play(l[(i + 1) % l.length].id);
+    this.play(l[(i + 1) % l.length].id, true);
   },
   cycleRepeat() { const order = ['off', 'all', 'one']; S.musicRepeat = order[(order.indexOf(S.musicRepeat || 'all') + 1) % 3]; save(); toast('🔁 ' + REPEAT[S.musicRepeat][0]); this.ui(); },
   stop() { AudioEngine.stopAll(); this.playing = false; this.ui(); },
   toggle() { this.playing ? this.stop() : this.play(this.cur || this.defaultId()); },
-  step(d) { const l = this.all(); const i = l.findIndex(t => t.id === this.cur); this.play(l[(i + d + l.length) % l.length].id); },
+  step(d) { const l = this.list(); const i = l.findIndex(t => t.id === this.cur); this.play(l[(i + d + l.length) % l.length].id, true); },
   next() { this.step(1); }, prev() { this.step(-1); },
-  ui() { const b = $('#musicBtn'); if (b) b.classList.toggle('on', this.playing); if (current === 'music' && $('#view').classList.contains('view-music')) renderMusicNow(); }
+  ui() { const b = $('#musicBtn'); if (b) b.classList.toggle('on', this.playing); if (current === 'music' && $('#view').classList.contains('view-music')) { renderMusicNow(); renderPlaylists(); } updateMini(); }
 };
 let vizRaf = null;
 VIEWS.music = v => {
   v.innerHTML = head(T('nav.music'), 'Kizuna’nın kendi müzikleri ve bilgisayarındaki şarkıların.', `<button class="btn primary" id="addMusic">${icon('plus', 18)} Bilgisayarımdan müzik ekle</button>`)
     + `<section class="now panel" id="nowBox"></section>
     <div class="music-cols">${MUSIC_GROUPS.map(([k, title, styles]) => `<section class="card mg-${k}"><h3>${title}</h3>${trackRows(TRACKS.filter(t => styles.includes(t.style)))}</section>`).join('')}
-    <section class="card"><h3>💾 Benim müziklerim</h3>${S.userTracks.length ? trackRows(S.userTracks.map(t => ({ ...t, mood: 'Bilgisayarımdan', user: true }))) : '<p class="muted">MP3, WAV, OGG, M4A, FLAC dosyalarını ekleyebilirsin.</p>'}</section></div>
+    <section class="card"><h3>💾 Benim müziklerim</h3>${S.userTracks.some(t => !t.gameId) ? trackRows(S.userTracks.filter(t => !t.gameId).map(t => ({ ...t, mood: 'Bilgisayarımdan', user: true }))) : '<p class="muted">MP3, WAV, OGG, M4A, FLAC dosyalarını ekleyebilirsin.</p>'}</section>
+    <section class="card" id="plBox"></section>
+    <section class="card" id="ostBox">${ostHTML()}</section></div>
     <section class="card"><h3>Müzik ayarları</h3><div class="form-grid">
      <div class="field"><label>Müzik ses seviyesi</label><input type="range" min="0" max="1" step="0.01" data-k="musicVol"></div>
      <div class="field"><label>Efekt (tıklama/klavye) ses seviyesi</label><input type="range" min="0" max="1" step="0.01" data-k="sfxVol"></div>
      <div class="field"><label>Varsayılan tarz</label><select data-k="musicStyle"><option value="relax">Rahatlatıcı</option><option value="rock">Rock / Aksiyon</option><option value="drama">Dram (keman)</option><option value="mix">Karışık</option></select></div>
      <div class="field row"><label>Kizuna açılınca müzik çalsın</label><label class="switch"><input type="checkbox" data-k="autoMusic"><i></i></label></div></div></section>`;
-  bindKeys(v); renderMusicNow(); bindTrackRows(v);
+  bindKeys(v); renderMusicNow(); bindTrackRows(v); renderPlaylists();
+  const oa = $('#ostAdd', v); if (oa) oa.onclick = ostModal;
   $('#addMusic').onclick = async () => {
     const fs = await pickLocal('audio/*', true); if (!fs || !fs.length) return;
     for (const f of fs) { const m = await storeMedia(f); S.userTracks.push({ id: 'ut_' + uid(), name: f.name.replace(/\.[^.]+$/, ''), mid: m.id }); }
@@ -1867,13 +1866,17 @@ VIEWS.music = v => {
   };
   if (!vizRaf) viz();
 };
-const trackRows = list => `<div class="tracks">${list.map(t => `<div class="trk ${Music.cur === t.id ? 'on' : ''}" data-trk="${t.id}"><button class="icon-btn" data-tplay="${t.id}">${icon(Music.cur === t.id && Music.playing ? 'pause' : 'play', 16)}</button><div><b>${esc(t.name)}</b><small>${esc(t.mood)}</small></div>${t.user ? `<button class="icon-btn" data-tdel="${t.id}" data-tip="Kaldır">${icon('x', 14)}</button>` : ''}</div>`).join('')}</div>`;
+const trackRows = list => `<div class="tracks">${list.map(t => `<div class="trk ${Music.cur === t.id ? 'on' : ''}" data-trk="${t.id}"><button class="icon-btn" data-tplay="${t.id}">${icon(Music.cur === t.id && Music.playing ? 'pause' : 'play', 16)}</button><div><b>${esc(t.name)}</b><small>${esc(t.mood)}</small></div><button class="icon-btn t-fav ${S.favTracks.includes(t.id) ? 'on' : ''}" data-tfav="${t.id}" data-tip="Favori müziklerime ekle / çıkar" aria-label="Favori">★</button><button class="icon-btn" data-tpl="${t.id}" data-tip="Çalma listesine ekle">${icon('plus', 14)}</button>${t.user ? `<button class="icon-btn" data-tdel="${t.id}" data-tip="Kaldır">${icon('x', 14)}</button>` : ''}</div>`).join('')}</div>`;
 function bindTrackRows(v) {
+  $$('[data-tfav]', v).forEach(b => b.onclick = () => toggleFavTrack(b.dataset.tfav));
+  $$('[data-tpl]', v).forEach(b => b.onclick = () => playlistModal(b.dataset.tpl));
   $$('[data-tplay]', v).forEach(b => b.onclick = () => { const id = b.dataset.tplay; (Music.cur === id && Music.playing) ? Music.stop() : Music.play(id); });
   $$('[data-tdel]', v).forEach(b => b.onclick = () => {
     const t = S.userTracks.find(x => x.id === b.dataset.tdel); if (!t) return;
     if (Music.cur === t.id) Music.stop();
-    S.userTracks = S.userTracks.filter(x => x !== t); DB.del(t.mid).catch(() => {}); save(); go('music');
+    S.userTracks = S.userTracks.filter(x => x !== t); S.favTracks = S.favTracks.filter(x => x !== t.id);
+    S.playlists.forEach(p => { p.ids = p.ids.filter(x => x !== t.id); });
+    DB.del(t.mid).catch(() => {}); save(); go(current);
   });
 }
 function renderMusicNow() {
@@ -1943,7 +1946,7 @@ VIEWS.settings = (v, arg) => {
     + sec('ai', '🤖 Kizuna AI — gerçek yapay zekâ', `<div id="aiSet"><p class="muted">Yükleniyor…</p></div>`)
     + sec('theme', '🎨 Tema', themeTilesHTML() + `<div class="field row"><label>Özel vurgu rengi</label><div class="row-btns"><input type="color" data-k="accent" value="${S.accent || '#93C572'}"><button class="btn sm ghost" id="accReset">Sıfırla</button></div></div><div id="ambBox"></div>`)
     + sec('year', '🕰️ Yıla göre arayüz', `<p class="muted">Bir yıl yaz — arayüz o yılın tasarım ruhuna bürünür (yazı tipi, renkler, köşeler, arka plan). 1960 → 60’lar pop · 1985 → synthwave · 1995 → piksel · 2077 → siberpunk.</p>${yearHTML()}`)
-    + sec('bg', '🖼️ Arka plan', `<p class="muted">Arka plan olarak fotoğraf, GIF veya video kullanabilirsin.</p><div class="row-btns"><button class="btn primary" id="bgPick">Fotoğraf / GIF / Video seç</button>${S.bg ? '<button class="btn ghost" id="bgDel">Kaldır</button>' : ''}</div><div class="field"><label>Karartma</label><input type="range" min="0" max="0.9" step="0.05" data-k="bgDim"></div>`)
+    + sec('bg', '🖼️ Arka plan', `<p class="muted">Arka plan olarak fotoğraf, GIF veya video kullanabilirsin.</p><div class="row-btns"><button class="btn primary" id="bgPick">Fotoğraf / GIF / Video seç</button>${S.bg ? '<button class="btn ghost" id="bgDel">Kaldır</button>' : ''}</div><div class="field"><label>Karartma</label><input type="range" min="0" max="0.9" step="0.05" data-k="bgDim"></div><div class="field"><label>Okunabilirlik — panel ve kart koyuluğu <small class="muted">(her arka planda geçerli)</small></label><input type="range" min="0.4" max="0.97" step="0.01" data-k="uiGlass"></div>`)
     + sec('font', '🔤 Yazı tipi', `<div class="font-grid">${FONTS.map(f => `<button class="font-btn ${S.font === f ? 'on' : ''}" data-font="${f}" style="${f === 'auto' ? '' : `font-family:'${f}'`}">${f === 'auto' ? 'Otomatik (tema/yıla göre)' : f}<small>Kizuna Aa 123</small></button>`).join('')}</div><div class="field"><label>Yazı boyutu</label><input type="range" min="12" max="20" step="1" data-k="fontSize"></div>`)
     + sec('sound', '🔊 Sesler', `<div class="form-grid"><div class="field"><label>Fare tıklama sesi</label><select data-k="clickSound">${CLICK_OPTS.map(([v_, l]) => `<option value="${v_}">${l}</option>`).join('')}</select></div>
       <div class="field"><label>Klavye sesi</label><select data-k="keySound">${KEY_OPTS.map(([v_, l]) => `<option value="${v_}">${l}</option>`).join('')}</select></div>

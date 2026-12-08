@@ -11,7 +11,10 @@ contextBridge.exposeInMainWorld('kizuna', {
   setBan: (b) => ipcRenderer.invoke('ban-set', b),
   setIcon: (png) => ipcRenderer.invoke('set-icon', png),
   fullscreen: (on) => ipcRenderer.invoke('fullscreen', on),
+  revealPath: (p) => ipcRenderer.invoke('reveal-path', p),
+  sysInfo: () => ipcRenderer.invoke('sys-info'),
   emu: {
+    saves: (id, exe) => ipcRenderer.invoke('emu-saves', id, exe),
     status: () => ipcRenderer.invoke('emu-status'),
     install: (id) => ipcRenderer.invoke('emu-install', id),
     remove: (id) => ipcRenderer.invoke('emu-remove', id),
