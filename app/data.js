@@ -330,6 +330,12 @@ const banDays = (level, count) => Math.min(365, (BAN_BASE_DAYS[level] || 1) * 2 
 /* ---------- WHAT'S NEW (shown once after each update, and from the news button) ---------- */
 const CHANGELOG = [
   {
+    v: '1.0.35', date: '2026-12-08', title: 'Üst çubuk her genişlikte düzgün',
+    items: [
+      ['📐', 'Mini oynatıcı yer kaplamıyor', 'Pencere dar olduğunda üst çubuktaki mini müzik oynatıcı gizlenir; düğmeler artık birbirinin üstüne binmez ve sağdan taşmaz. Müziği müzik düğmesinden ve Müzik sekmesinden kontrol edebilirsin.']
+    ]
+  },
+  {
     v: '1.0.34', date: '2026-12-08', title: 'Küçük pencere düzeltmeleri',
     items: [
       ['🔎', 'Arama çubuğu her zaman görünür', 'Küçük pencerelerde mini müzik oynatıcı arama çubuğunu sıkıştırıyordu. Artık önce oynatıcı küçülür, arama çubuğu yerinde kalır.'],
